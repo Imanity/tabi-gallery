@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tabi Gallery Manager</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Tabi Gallery Manager</h1>
+      <p>Convert images, generate photos.ts, and edit gallery metadata.</p>
+    </header>
+
+    <main>
+      <section>
+        <h2 class="section-title">Export</h2>
+        <div class="panel-body">
+          <div class="grid">
+            <label>
+              Input directory
+              <span class="path-row">
+                <input id="inputPath" placeholder="" />
+                <button data-pick="inputPath" data-kind="directory">Choose</button>
+              </span>
+            </label>
+            <label>
+              Output directory
+              <span class="path-row">
+                <input id="outputPath" placeholder="" />
+                <button data-pick="outputPath" data-kind="directory">Choose</button>
+              </span>
+            </label>
+            <label>
+              Config file
+              <span class="path-row">
+                <input id="configPath" placeholder="" />
+                <button data-pick="configPath" data-kind="file" data-save="true">Choose</button>
+              </span>
+            </label>
+            <label>
+              Name format
+              <input id="nameFormat" value="{index}" />
+            </label>
+            <label>
+              Max size
+              <input id="size" type="number" min="1" value="1920" />
+            </label>
+            <label>
+              JPEG quality
+              <input id="quality" type="number" min="1" max="100" value="85" />
+            </label>
+            <label class="check-row">
+              <input id="recursive" type="checkbox" checked />
+              Scan subdirectories
+            </label>
+            <label class="check-row">
+              <input id="overwrite" type="checkbox" />
+              Overwrite exported images
+            </label>
+          </div>
+          <div class="actions">
+            <button class="primary" id="exportButton">Export images and write config</button>
+            <button id="loadConfigButton">Load config</button>
+            <button id="saveConfigButton">Save config now</button>
+            <button id="addPhotoButton">Add empty photo</button>
+          </div>
+          <p class="status" id="status">Ready.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Photos</h2>
+        <div class="panel-body">
+          <div class="photo-list" id="photoList"></div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Log</h2>
+        <pre class="log" id="log"></pre>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

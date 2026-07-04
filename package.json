@@ -1,0 +1,61 @@
+{
+  "name": "@imanity/tabi-gallery",
+  "version": "0.1.0",
+  "description": "Reusable React gallery components for waterfall layouts, multidimensional search, and map-based photo exploration.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./style.css": "./dist/tabi-gallery.css"
+  },
+  "bin": {
+    "tabi-gallery-images": "./tools/convert-images.mjs",
+    "tabi-gallery-manager": "./tools/galleryManager/server.mjs"
+  },
+  "files": [
+    "dist",
+    "tools",
+    "README.md"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview --host 127.0.0.1",
+    "assets:build": "node scripts/build-assets.mjs",
+    "tools:images": "node tools/convert-images.mjs",
+    "tools:gallery": "node tools/galleryManager/server.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "sharp": "^0.35.3"
+  },
+  "peerDependencies": {
+    "react": ">=18.2.0 <20",
+    "react-dom": ">=18.2.0 <20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16",
+    "vite-plugin-dts": "^5.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
