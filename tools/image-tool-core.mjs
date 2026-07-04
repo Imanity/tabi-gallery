@@ -169,7 +169,7 @@ export function getPhotoAssetSrc(outputPath, configPath) {
   const publicRoot = findPublicRoot(outputPath)
 
   if (publicRoot) {
-    return toPosixPath(path.relative(publicRoot, outputPath))
+    return `/${toPosixPath(path.relative(publicRoot, outputPath))}`
   }
 
   return toPosixPath(path.relative(path.dirname(configPath), outputPath))
