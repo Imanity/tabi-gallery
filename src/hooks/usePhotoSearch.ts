@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Photo, PhotoSearchState } from '../types'
 import { filterPhotos, getPhotoFacets } from '../utils/filterPhotos'
 
-const initialSearch: PhotoSearchState = {
+const emptySearch: PhotoSearchState = {
   query: '',
   selectedTags: [],
   selectedLocations: [],
@@ -13,8 +13,15 @@ const toggleValue = (values: string[], value: string) =>
     ? values.filter((item) => item !== value)
     : [...values, value]
 
-export function usePhotoSearch(photos: Photo[]) {
-  const [search, setSearch] = useState<PhotoSearchState>(initialSearch)
+export function usePhotoSearch(
+  photos: Photo[],
+  initialSearch: Partial<PhotoSearchState> = {},
+) {
+  const [search, setSearch] = useState<PhotoSearchState>(() => ({
+    query: initialSearch.query || '',
+    selectedLocations: [...new Set(initialSearch.selectedLocations || [])],
+    selectedTags: [...new Set(initialSearch.selectedTags || [])],
+  }))
 
   const facets = useMemo(() => getPhotoFacets(photos), [photos])
   const results = useMemo(() => filterPhotos(photos, search), [photos, search])
@@ -28,7 +35,7 @@ export function usePhotoSearch(photos: Photo[]) {
         ...current,
         selectedLocations: [],
       })),
-    clearSearch: () => setSearch(initialSearch),
+    clearSearch: () => setSearch(emptySearch),
     clearTags: () =>
       setSearch((current) => ({
         ...current,

@@ -4,12 +4,34 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import sharp from 'sharp'
+import { formatPhotoDateTime } from '../src/utils/formatPhotoDateTime.ts'
 import {
   convertImages,
   normalizeGalleryTaxonomy,
   normalizePhotoTaxonomy,
   writeGalleryConfig,
 } from '../tools/image-tool-core.mjs'
+
+test('photo dates are normalized from common date and date-time formats', () => {
+  assert.deepEqual(formatPhotoDateTime('25.12.30', 'zh-CN'), {
+    dateTime: '2025-12-30',
+    display: '2025年12月30日',
+  })
+  assert.equal(
+    formatPhotoDateTime('2026-01-02T15:04:05', 'zh-CN')?.display,
+    '2026年1月2日 15:04:05',
+  )
+  assert.equal(formatPhotoDateTime('30/12/2025', 'zh-CN')?.dateTime, '2025-12-30')
+  assert.equal(
+    formatPhotoDateTime('2025年12月30日 14時05分', 'zh-CN')?.dateTime,
+    '2025-12-30T14:05',
+  )
+  assert.equal(
+    formatPhotoDateTime('2025:12:30 14:05:06', 'zh-CN')?.dateTime,
+    '2025-12-30T14:05:06',
+  )
+  assert.equal(formatPhotoDateTime('20251230', 'zh-CN')?.dateTime, '2025-12-30')
+})
 
 test('taxonomy maps existing localized values to stable IDs without changing other fields', () => {
   const taxonomy = normalizeGalleryTaxonomy({

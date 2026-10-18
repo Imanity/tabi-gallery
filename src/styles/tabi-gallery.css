@@ -169,6 +169,22 @@
   background: var(--tg-accent, #2f6f73);
 }
 
+.tg-chip-link {
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.tg-chip-link:hover,
+.tg-chip-link:focus-visible {
+  border-color: var(--tg-accent, #2f6f73);
+  color: var(--tg-accent, #2f6f73);
+  background: color-mix(in srgb, var(--tg-accent, #2f6f73) 10%, white);
+}
+
 .tg-google-map-shell {
   position: relative;
   overflow: hidden;
@@ -423,6 +439,41 @@
   object-fit: contain;
 }
 
+.tg-photo-detail-image-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: inherit;
+  padding: 0;
+  border: 0;
+  color: #ffffff;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.tg-photo-detail-image-button:focus-visible {
+  outline: 3px solid var(--tg-highlight, #e85d4f);
+  outline-offset: -3px;
+}
+
+.tg-photo-detail-expand {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 38%);
+  border-radius: 50%;
+  color: #ffffff;
+  background: rgb(15 20 22 / 72%);
+  font-size: 1.25rem;
+  line-height: 1;
+  backdrop-filter: blur(6px);
+}
+
 .tg-photo-detail-content {
   position: sticky;
   top: 104px;
@@ -471,6 +522,10 @@
   text-transform: uppercase;
 }
 
+.tg-photo-detail-map {
+  min-height: 260px;
+}
+
 .tg-photo-metadata {
   display: grid;
   margin: 0;
@@ -500,6 +555,53 @@
   font-size: 0.88rem;
   font-weight: 680;
   line-height: 1.5;
+}
+
+.tg-photo-lightbox {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(8 12 14 / 94%);
+  cursor: zoom-out;
+}
+
+.tg-photo-lightbox img {
+  display: block;
+  width: auto;
+  max-width: calc(100vw - 48px);
+  height: auto;
+  max-height: calc(100vh - 48px);
+  object-fit: contain;
+  cursor: default;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 42%);
+}
+
+.tg-photo-lightbox-close {
+  position: fixed;
+  z-index: 1;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 35%);
+  border-radius: 50%;
+  color: #ffffff;
+  background: rgb(0 0 0 / 46%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.tg-photo-lightbox-close:hover,
+.tg-photo-lightbox-close:focus-visible {
+  background: rgb(255 255 255 / 18%);
 }
 
 @media (max-width: 900px) {

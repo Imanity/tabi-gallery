@@ -8,6 +8,7 @@ export { PhotoMasonry } from './components/PhotoMasonry'
 export { PhotoSearchInput } from './components/PhotoSearchInput'
 export { PhotoTagFilter } from './components/PhotoTagFilter'
 export { usePhotoSearch } from './hooks/usePhotoSearch'
+export { formatPhotoDateTime } from './utils/formatPhotoDateTime'
 export { filterPhotos, getPhotoFacets } from './utils/filterPhotos'
 export type { PhotoDetailProps } from './components/PhotoDetail'
 export type { PhotoExplorerProps } from './components/PhotoExplorer'
@@ -16,6 +17,7 @@ export type { PhotoMapProps } from './components/PhotoMap'
 export type { PhotoMasonryProps } from './components/PhotoMasonry'
 export type { PhotoSearchInputProps } from './components/PhotoSearchInput'
 export type { PhotoTagFilterProps } from './components/PhotoTagFilter'
+export type { FormattedPhotoDateTime } from './utils/formatPhotoDateTime'
 export type {
   GalleryViewMode,
   Photo,

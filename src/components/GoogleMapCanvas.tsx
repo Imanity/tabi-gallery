@@ -12,10 +12,12 @@ export type GoogleMapPoint = {
 type GoogleMapCanvasProps = {
   apiKey?: string
   ariaLabel: string
+  circleRadius?: number
   className?: string
   onSelect?: (key: string) => void
   points: GoogleMapPoint[]
   selectedKeys?: string[]
+  zoom?: number
 }
 
 let configuredApiKey: string | undefined
@@ -65,10 +67,12 @@ const mapStyles: google.maps.MapTypeStyle[] = [
 export function GoogleMapCanvas({
   apiKey,
   ariaLabel,
+  circleRadius = 65000,
   className,
   onSelect,
   points,
   selectedKeys = [],
+  zoom = 5,
 }: GoogleMapCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const circlesRef = useRef(new Map<string, google.maps.Circle>())
@@ -93,13 +97,13 @@ export function GoogleMapCanvas({
       circle.setOptions({
         fillColor: selected ? '#173f4f' : '#e85d4f',
         fillOpacity: selected ? 0.92 : 0.82,
-        radius: selected ? 85000 : 65000,
+        radius: selected ? circleRadius * 1.3 : circleRadius,
         strokeColor: '#ffffff',
         strokeOpacity: 1,
         strokeWeight: selected ? 3 : 2,
       })
     }
-  }, [selectedKeys])
+  }, [circleRadius, selectedKeys])
 
   useEffect(() => {
     if (!apiKey || stablePoints.length === 0 || !canvasRef.current) {
@@ -132,7 +136,7 @@ export function GoogleMapCanvas({
           mapTypeControl: false,
           streetViewControl: false,
           styles: mapStyles,
-          zoom: 5,
+          zoom,
           zoomControl: true,
         })
         const bounds = new LatLngBounds()
@@ -150,7 +154,7 @@ export function GoogleMapCanvas({
             fillColor: selected ? '#173f4f' : '#e85d4f',
             fillOpacity: selected ? 0.92 : 0.82,
             map,
-            radius: selected ? 85000 : 65000,
+            radius: selected ? circleRadius * 1.3 : circleRadius,
             strokeColor: '#ffffff',
             strokeOpacity: 1,
             strokeWeight: selected ? 3 : 2,
@@ -186,7 +190,7 @@ export function GoogleMapCanvas({
       circles.forEach((circle) => circle.setMap(null))
       circlesRef.current.clear()
     }
-  }, [apiKey, stablePoints])
+  }, [apiKey, circleRadius, stablePoints, zoom])
 
   if (!apiKey) {
     return (

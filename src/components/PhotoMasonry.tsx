@@ -1,5 +1,6 @@
 import type { Photo } from '../types'
 import { classNames } from '../utils/classNames'
+import { formatPhotoDateTime } from '../utils/formatPhotoDateTime'
 
 export type PhotoMasonryProps = {
   className?: string
@@ -15,6 +16,7 @@ export function PhotoMasonry({ className, getPhotoHref, photos }: PhotoMasonryPr
   return (
     <div className={classNames('tg-masonry', className)}>
       {photos.map((photo) => {
+        const formattedTakenAt = formatPhotoDateTime(photo.takenAt)
         const content = (
           <>
             <div className="tg-photo-media">
@@ -31,7 +33,11 @@ export function PhotoMasonry({ className, getPhotoHref, photos }: PhotoMasonryPr
             <div className="tg-photo-body">
               <div>
                 <h3>{photo.title}</h3>
-                {photo.takenAt ? <time dateTime={photo.takenAt}>{photo.takenAt}</time> : null}
+                {formattedTakenAt ? (
+                  <time dateTime={formattedTakenAt.dateTime}>
+                    {formattedTakenAt.display}
+                  </time>
+                ) : null}
               </div>
               {photo.description ? <p>{photo.description}</p> : null}
               <div className="tg-chip-row" aria-label={`${photo.title} tags`}>

@@ -43,7 +43,7 @@ scripts/
 - `PhotoTagFilter`：受控的标签筛选组件。
 - `PhotoMapFilter`：基于 Google Maps 的受控侧栏地图与地点筛选组件。
 - `PhotoSearchInput`：可按需组装的文本搜索框。
-- `PhotoDetail`：单张照片及其标题、描述、标签、地点和尺寸信息。
+- `PhotoDetail`：单张照片的全屏预览、可跳转标签、格式化拍摄时间及单点地图。
 - `PhotoMap`：按经纬度放置标记的独立地点视图。
 - `usePhotoSearch`：可单独复用的搜索状态与结果 Hook。
 - `Photo`、`PhotoImage`、`PhotoLocation`、`PhotoSearchState`、`GalleryViewMode` 类型。
@@ -62,6 +62,8 @@ export function Gallery() {
 ```
 
 `Photo` 的必要字段是 `id`、`title`、`tags` 和 `image`；地点、描述和拍摄时间可选。
+
+`takenAt` 支持 ISO 8601、Unix 时间戳、点号/斜杠/横线日期、两位年份以及中文或日文年月日写法。可识别的值会按页面 locale 格式化；无法可靠识别时保留原值，避免误改内容。
 
 各展示组件都支持 `className`，颜色等视觉变量可通过 `--tg-text`、`--tg-accent`、`--tg-highlight`、`--tg-line` 等 CSS 自定义属性覆盖。消费方可直接组合独立组件，也可使用带默认双栏布局的 `PhotoExplorer`。地图组件通过 `apiKey` 接收受网站来源限制的浏览器端 key；组件库不读取或保存消费方的环境变量。
 
