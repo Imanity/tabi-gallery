@@ -9,34 +9,118 @@
   <body>
     <header>
       <h1>Tabi Gallery Manager</h1>
-      <p>Convert images, generate photos.ts, and edit gallery metadata.</p>
+      <p>Create multiple JSON galleries, import photos in batches, and edit metadata.</p>
     </header>
 
     <main>
       <section>
-        <h2 class="section-title">Export</h2>
+        <h2 class="section-title">Gallery</h2>
+        <div class="panel-body">
+          <div class="grid">
+            <label class="full-row">
+              Gallery manifest
+              <span class="path-row">
+                <input id="manifestPath" value="public/data/galleries/index.json" />
+                <button data-pick="manifestPath" data-kind="file" data-save="true">Choose</button>
+              </span>
+            </label>
+            <label>
+              Saved galleries
+              <select id="gallerySelect">
+                <option value="">No galleries</option>
+              </select>
+            </label>
+            <label>
+              Gallery ID
+              <input id="galleryId" value="default" />
+            </label>
+            <label>
+              Gallery title
+              <input id="galleryTitle" value="Default gallery" />
+            </label>
+          </div>
+          <div class="actions">
+            <button id="loadManifestButton">Refresh gallery list</button>
+            <button class="primary" id="createGalleryButton">Create gallery</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Tags &amp; countries</h2>
+        <div class="panel-body">
+          <div class="grid">
+            <label class="full-row">
+              Taxonomy file
+              <span class="path-row">
+                <input id="taxonomyPath" value="public/data/gallery-taxonomy.json" />
+                <button data-pick="taxonomyPath" data-kind="file" data-save="true">Choose</button>
+              </span>
+            </label>
+            <label>
+              Locales
+              <input id="taxonomyLocales" value="zh-CN, en, ja" />
+            </label>
+            <label>
+              Default locale
+              <select id="taxonomyDefaultLocale"></select>
+            </label>
+            <label>
+              New tag ID
+              <span class="path-row">
+                <input id="newTagId" placeholder="e.g. night" />
+                <button id="addTagButton" type="button">Add tag</button>
+              </span>
+            </label>
+            <label>
+              New country ID
+              <span class="path-row">
+                <input id="newCountryId" placeholder="e.g. japan" />
+                <button id="addCountryButton" type="button">Add country</button>
+              </span>
+            </label>
+          </div>
+          <p class="help-text">
+            IDs are stored in photo configs; translated labels are shown on the site.
+          </p>
+          <div class="taxonomy-editor" id="taxonomyEditor"></div>
+          <div class="actions">
+            <button class="primary" id="saveTaxonomyButton">Save vocabulary</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Import</h2>
         <div class="panel-body">
           <div class="grid">
             <label>
               Input directory
               <span class="path-row">
-                <input id="inputPath" placeholder="" />
+                <input id="inputPath" placeholder="Directory containing source photos" />
                 <button data-pick="inputPath" data-kind="directory">Choose</button>
               </span>
             </label>
             <label>
-              Output directory
+              Output directory for this gallery
               <span class="path-row">
-                <input id="outputPath" placeholder="" />
+                <input id="outputPath" value="public/assets/photos/default" />
                 <button data-pick="outputPath" data-kind="directory">Choose</button>
               </span>
             </label>
             <label>
-              Config file
+              Gallery config
               <span class="path-row">
-                <input id="configPath" placeholder="" />
+                <input id="configPath" value="public/data/galleries/default.json" />
                 <button data-pick="configPath" data-kind="file" data-save="true">Choose</button>
               </span>
+            </label>
+            <label>
+              Import mode
+              <select id="mode">
+                <option value="append">Append new photos</option>
+                <option value="replace">Replace config photos</option>
+              </select>
             </label>
             <label>
               Name format
@@ -56,11 +140,11 @@
             </label>
             <label class="check-row">
               <input id="overwrite" type="checkbox" />
-              Overwrite exported images
+              Overwrite unregistered output files
             </label>
           </div>
           <div class="actions">
-            <button class="primary" id="exportButton">Export images and write config</button>
+            <button class="primary" id="exportButton">Import photos</button>
             <button id="loadConfigButton">Load config</button>
             <button id="saveConfigButton">Save config now</button>
             <button id="addPhotoButton">Add empty photo</button>

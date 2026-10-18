@@ -23,7 +23,17 @@ export function usePhotoSearch(photos: Photo[]) {
     facets,
     results,
     search,
+    clearLocations: () =>
+      setSearch((current) => ({
+        ...current,
+        selectedLocations: [],
+      })),
     clearSearch: () => setSearch(initialSearch),
+    clearTags: () =>
+      setSearch((current) => ({
+        ...current,
+        selectedTags: [],
+      })),
     setQuery: (query: string) =>
       setSearch((current) => ({
         ...current,

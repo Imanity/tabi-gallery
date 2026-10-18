@@ -10,25 +10,30 @@ function printHelp() {
 Options:
   -i, --input <dir>       Source image directory. Required.
   -o, --output <dir>      Export directory. Required.
-  -c, --config <file>     Photos config output. Default: src/content/photos.ts.
+  -c, --config <file>     Gallery JSON. Default: ${defaultImageOptions.configPath}.
+  --manifest <file>       Gallery manifest. Default: index.json beside the config.
+  --gallery <id>          Stable gallery ID. Default: config filename.
+  --title <title>         Gallery title. Default: gallery ID.
+  --mode <mode>           append (default) or replace.
   -s, --size <px>         Max width or height. Default: ${defaultImageOptions.size}.
   -q, --quality <1-100>   JPEG quality. Default: ${defaultImageOptions.quality}.
   --name-format <format>  Output filename format. Default: {index}.
   --recursive             Scan subdirectories. Default.
   --no-recursive          Only scan the top-level input directory.
-  --overwrite             Replace existing exported files.
-  --no-config             Do not write a photos config file.
+  --overwrite             Replace unregistered exported files.
+  --no-config             Do not write a gallery config.
+  --no-manifest           Do not add the gallery to index.json.
   --dry-run               Show what would be written without writing files.
   -h, --help              Show this help.
 
 Examples:
-  npm run tools:images -- --input ./photos/raw --output ./public/assets/photos
-  npm run tools:images -- -i D:\\Photos\\raw -o D:\\Photos\\export --config ./src/content/photos.ts
-  npm run tools:images -- --input ./raw --output ./public/assets/photos --name-format "{name}"
-  npm run tools:images -- --input ./raw --output ./public/assets/photos --name-format "{dir}/{index}-{name}"
+  npm run tools:images -- --input ./photos/raw --output ./public/assets/photos/default
+  npm run tools:images -- -i D:\\Photos\\raw -o .\\public\\assets\\photos\\tokyo --config .\\public\\data\\galleries\\tokyo.json --gallery tokyo --title "Tokyo"
+  npm run tools:images -- --input ./more --output ./public/assets/photos/tokyo --config ./public/data/galleries/tokyo.json
+  npm run tools:images -- --input ./raw --output ./public/assets/photos/default --name-format "{name}"
 
 Name format tokens:
-  {index}                 1-based sequence number padded to 5 digits.
+  {index}                 Sequence number padded to 5 digits; append continues after existing photos.
   {name}                  Original filename without extension.
   {dir}                   Source relative directory.
 `)
@@ -77,6 +82,22 @@ function parseArgs(args) {
         options.configPath = inlineValue ?? readValue(args, index, name)
         if (!inlineValue) index += 1
         break
+      case '--manifest':
+        options.manifestPath = inlineValue ?? readValue(args, index, name)
+        if (!inlineValue) index += 1
+        break
+      case '--gallery':
+        options.galleryId = inlineValue ?? readValue(args, index, name)
+        if (!inlineValue) index += 1
+        break
+      case '--title':
+        options.galleryTitle = inlineValue ?? readValue(args, index, name)
+        if (!inlineValue) index += 1
+        break
+      case '--mode':
+        options.mode = inlineValue ?? readValue(args, index, name)
+        if (!inlineValue) index += 1
+        break
       case '-s':
       case '--size':
         options.size = Number(inlineValue ?? readValue(args, index, name))
@@ -103,6 +124,9 @@ function parseArgs(args) {
       case '--no-config':
         options.writeConfig = false
         break
+      case '--no-manifest':
+        options.writeManifest = false
+        break
       case '--dry-run':
         options.dryRun = true
         break
@@ -127,6 +151,11 @@ async function main() {
   console.log(`Input: ${result.inputDir}`)
   console.log(`Output: ${result.outputDir}`)
   console.log(`Config: ${options.writeConfig ? result.configPath : 'disabled'}`)
+  console.log(
+    `Manifest: ${options.writeConfig && options.writeManifest ? result.manifestPath : 'disabled'}`,
+  )
+  console.log(`Gallery: ${result.gallery.title} (${result.gallery.id})`)
+  console.log(`Import mode: ${options.mode}`)
   console.log(`Resize: max ${options.size}px, JPEG quality ${options.quality}`)
   console.log(`Name format: ${options.nameFormat}`)
   console.log(options.dryRun ? 'Mode: dry run' : 'Mode: write files')
@@ -141,17 +170,16 @@ async function main() {
 
     if (operation.status === 'skipped') {
       console.warn(`SKIP ${operation.sourcePath}`)
-      console.warn(`  ${operation.reason}: ${operation.outputPath}`)
+      console.warn(`  ${operation.reason}${operation.outputPath ? `: ${operation.outputPath}` : ''}`)
       continue
     }
 
-    const label = operation.status === 'exists' ? 'SKIP exists' : options.dryRun ? 'PLAN' : 'OK'
-    console.log(`${label} ${operation.sourcePath} -> ${operation.outputPath}`)
+    console.log(`${options.dryRun ? 'PLAN' : 'OK'} ${operation.sourcePath} -> ${operation.outputPath}`)
   }
 
   console.log('')
   console.log(
-    `Done. Found: ${result.summary.found}, written: ${result.summary.written}, skipped: ${result.summary.skipped}, failed: ${result.summary.failed}.`,
+    `Done. Found: ${result.summary.found}, added: ${result.summary.added}, skipped: ${result.summary.skipped}, failed: ${result.summary.failed}, total: ${result.summary.total}.`,
   )
 
   if (result.summary.failed > 0) {

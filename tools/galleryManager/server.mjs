@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import http from 'node:http'
+import { access, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +17,7 @@ function parseArgs(args) {
     host: '127.0.0.1',
     port: 4387,
     open: false,
+    project: '',
   }
 
   for (let index = 0; index < args.length; index += 1) {
@@ -38,6 +40,12 @@ function parseArgs(args) {
       continue
     }
 
+    if (arg === '--project') {
+      options.project = args[index + 1]
+      index += 1
+      continue
+    }
+
     if (arg === '-h' || arg === '--help') {
       options.help = true
       continue
@@ -56,9 +64,63 @@ function printHelp() {
 Options:
   --host <host>    Host to bind. Default: 127.0.0.1.
   --port <port>    Port to bind. Default: 4387.
+  --project <dir>  Consumer project root. Auto-detected when possible.
   --open           Open the browser after the server starts.
   -h, --help       Show this help.
 `)
+}
+
+async function isDirectory(directoryPath) {
+  try {
+    return (await stat(directoryPath)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+async function hasGalleryManifest(projectRoot) {
+  try {
+    await access(path.join(projectRoot, 'public', 'data', 'galleries', 'index.json'))
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function resolveProjectRoot(requestedPath) {
+  if (requestedPath) {
+    const requestedRoot = path.resolve(requestedPath)
+
+    if (!(await isDirectory(requestedRoot))) {
+      throw new Error(`Project root is not a directory: ${requestedRoot}`)
+    }
+
+    return requestedRoot
+  }
+
+  const workingDirectory = process.cwd()
+
+  if (await hasGalleryManifest(workingDirectory)) {
+    return workingDirectory
+  }
+
+  const parentDirectory = path.dirname(workingDirectory)
+  const entries = await readdir(parentDirectory, { withFileTypes: true })
+  const candidates = []
+
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.isSymbolicLink()) {
+      continue
+    }
+
+    const candidate = path.join(parentDirectory, entry.name)
+
+    if (await hasGalleryManifest(candidate)) {
+      candidates.push(candidate)
+    }
+  }
+
+  return candidates.length === 1 ? candidates[0] : workingDirectory
 }
 
 async function main() {
@@ -68,6 +130,9 @@ async function main() {
     printHelp()
     return
   }
+
+  const projectRoot = await resolveProjectRoot(options.project)
+  process.chdir(projectRoot)
 
   const handleApi = createApiHandler()
   const server = http.createServer((request, response) => {
@@ -92,6 +157,7 @@ async function main() {
     const url = `http://${options.host}:${port}/`
 
     console.log(`Tabi Gallery Manager running at ${url}`)
+    console.log(`Project root: ${projectRoot}`)
 
     if (options.open) {
       try {

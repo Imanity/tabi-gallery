@@ -96,7 +96,9 @@ async function pickDirectoryWithAppleScript(title, defaultPath) {
 }
 
 async function pickFileWithAppleScript(title, defaultPath, save) {
-  const resolvedPath = defaultPath ? path.resolve(defaultPath) : path.join(process.cwd(), 'photos.ts')
+  const resolvedPath = defaultPath
+    ? path.resolve(defaultPath)
+    : path.join(process.cwd(), 'gallery.json')
   const initialDirectory = await resolveExistingDirectory(path.dirname(resolvedPath))
   const fileName = path.basename(resolvedPath)
   const prompt = appleScriptQuote(title || 'Select file')
@@ -159,7 +161,9 @@ async function pickDirectoryWithLinuxPicker(title, defaultPath) {
 }
 
 async function pickFileWithLinuxPicker(title, defaultPath, save) {
-  const resolvedPath = defaultPath ? path.resolve(defaultPath) : path.join(process.cwd(), 'photos.ts')
+  const resolvedPath = defaultPath
+    ? path.resolve(defaultPath)
+    : path.join(process.cwd(), 'gallery.json')
   const zenityArgs = [
     '--file-selection',
     `--title=${title || 'Select file'}`,
@@ -228,7 +232,9 @@ export async function pickFile(title, defaultPath, save) {
     throw new Error('Native path picker is not supported on this platform. You can still type the path manually.')
   }
 
-  const resolvedPath = defaultPath ? path.resolve(defaultPath) : path.join(process.cwd(), 'photos.ts')
+  const resolvedPath = defaultPath
+    ? path.resolve(defaultPath)
+    : path.join(process.cwd(), 'gallery.json')
   const initialDirectory = path.dirname(resolvedPath)
   const fileName = path.basename(resolvedPath)
   const dialogType = save ? 'SaveFileDialog' : 'OpenFileDialog'
@@ -236,7 +242,7 @@ export async function pickFile(title, defaultPath, save) {
     'Add-Type -AssemblyName System.Windows.Forms',
     `$dialog = New-Object System.Windows.Forms.${dialogType}`,
     `$dialog.Title = ${psQuote(title || 'Select file')}`,
-    "$dialog.Filter = 'TypeScript files (*.ts)|*.ts|All files (*.*)|*.*'",
+    "$dialog.Filter = 'JSON files (*.json)|*.json|All files (*.*)|*.*'",
     `$dialog.InitialDirectory = ${psQuote(initialDirectory)}`,
     `$dialog.FileName = ${psQuote(fileName)}`,
     "if ($dialog.ShowDialog() -eq 'OK') { [Console]::Write($dialog.FileName) }",

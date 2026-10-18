@@ -1,42 +1,62 @@
 import type { Photo } from '../types'
+import { classNames } from '../utils/classNames'
 
-type PhotoMasonryProps = {
+export type PhotoMasonryProps = {
+  className?: string
+  getPhotoHref?: (photo: Photo) => string
   photos: Photo[]
 }
 
-export function PhotoMasonry({ photos }: PhotoMasonryProps) {
+export function PhotoMasonry({ className, getPhotoHref, photos }: PhotoMasonryProps) {
   if (photos.length === 0) {
-    return <p className="tg-empty">没有匹配的照片。</p>
+    return <p className={classNames('tg-empty', className)}>没有匹配的照片。</p>
   }
 
   return (
-    <div className="tg-masonry">
-      {photos.map((photo) => (
-        <article className="tg-photo-card" key={photo.id}>
-          <img
-            alt={photo.image.alt}
-            height={photo.image.height}
-            loading="lazy"
-            src={photo.image.src}
-            srcSet={photo.image.srcSet}
-            width={photo.image.width}
-          />
-          <div className="tg-photo-body">
-            <div>
-              <h3>{photo.title}</h3>
-              {photo.takenAt ? <time dateTime={photo.takenAt}>{photo.takenAt}</time> : null}
+    <div className={classNames('tg-masonry', className)}>
+      {photos.map((photo) => {
+        const content = (
+          <>
+            <div className="tg-photo-media">
+              <img
+                alt={photo.image.alt}
+                height={photo.image.height}
+                loading="lazy"
+                src={photo.image.src}
+                srcSet={photo.image.srcSet}
+                width={photo.image.width}
+              />
+              {getPhotoHref ? <span className="tg-photo-open">查看照片</span> : null}
             </div>
-            {photo.description ? <p>{photo.description}</p> : null}
-            <div className="tg-chip-row" aria-label={`${photo.title} tags`}>
-              {photo.tags.map((tag) => (
-                <span className="tg-chip" key={tag}>
-                  {tag}
-                </span>
-              ))}
+            <div className="tg-photo-body">
+              <div>
+                <h3>{photo.title}</h3>
+                {photo.takenAt ? <time dateTime={photo.takenAt}>{photo.takenAt}</time> : null}
+              </div>
+              {photo.description ? <p>{photo.description}</p> : null}
+              <div className="tg-chip-row" aria-label={`${photo.title} tags`}>
+                {photo.tags.map((tag) => (
+                  <span className="tg-chip" key={tag}>
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
-        </article>
-      ))}
+          </>
+        )
+
+        return (
+          <article className="tg-photo-card" key={photo.id}>
+            {getPhotoHref ? (
+              <a className="tg-photo-link" href={getPhotoHref(photo)}>
+                {content}
+              </a>
+            ) : (
+              content
+            )}
+          </article>
+        )
+      })}
     </div>
   )
 }

@@ -21,6 +21,8 @@ export type Photo = {
   takenAt?: string
   tags: string[]
   location?: PhotoLocation
+  /** SHA-256 of the imported source file, used by the image tool for deduplication. */
+  sourceHash?: string
   image: PhotoImage
 }
 
