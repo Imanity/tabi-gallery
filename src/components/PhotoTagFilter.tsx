@@ -1,7 +1,9 @@
+import { useId, useRef, useState } from 'react'
 import { classNames } from '../utils/classNames'
 
 export type PhotoTagFilterProps = {
   className?: string
+  collapsedTagLimit?: number
   emptyMessage?: string
   onClear?: () => void
   onToggle: (tag: string) => void
@@ -12,20 +14,42 @@ export type PhotoTagFilterProps = {
 
 export function PhotoTagFilter({
   className,
+  collapsedTagLimit = 5,
   emptyMessage = '暂无标签',
   onClear,
   onToggle,
   selectedTags,
   tags,
-  title = '按标签浏览',
+  title = 'Tags',
 }: PhotoTagFilterProps) {
+  const [expanded, setExpanded] = useState(false)
+  const optionsId = useId()
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const visibleTags = expanded ? tags : tags.slice(0, Math.max(0, collapsedTagLimit))
+
   return (
     <section className={classNames('tg-filter-panel', 'tg-tag-filter', className)}>
       <header className="tg-filter-heading">
-        <div>
-          <p>Tags</p>
-          <h2>{title}</h2>
-        </div>
+        <h2>
+          <button
+            aria-controls={optionsId}
+            aria-expanded={expanded}
+            className="tg-tag-toggle"
+            onClick={() => setExpanded((value) => !value)}
+            ref={toggleRef}
+            type="button"
+          >
+            <span>{title}</span>
+            <span className="tg-tag-toggle-meta">
+              {selectedTags.length > 0 ? (
+                <span className="tg-tag-count">{selectedTags.length} 已选</span>
+              ) : null}
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
+                <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </span>
+          </button>
+        </h2>
         {onClear && selectedTags.length > 0 ? (
           <button className="tg-text-button" onClick={onClear} type="button">
             清除
@@ -33,24 +57,45 @@ export function PhotoTagFilter({
         ) : null}
       </header>
 
-      {tags.length > 0 ? (
-        <div className="tg-filter-options" aria-label={title}>
-          {tags.map((tag) => (
-            <button
-              aria-pressed={selectedTags.includes(tag)}
-              className="tg-filter-chip"
-              key={tag}
-              onClick={() => onToggle(tag)}
-              type="button"
-            >
-              <span>{tag}</span>
-              <span aria-hidden="true">{selectedTags.includes(tag) ? '×' : '+'}</span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <p className="tg-empty tg-filter-empty">{emptyMessage}</p>
-      )}
+      <div id={optionsId}>
+        {tags.length > 0 ? (
+          <div className="tg-filter-options" aria-label={title}>
+            {visibleTags.map((tag) => (
+              <button
+                aria-pressed={selectedTags.includes(tag)}
+                className="tg-filter-chip"
+                key={tag}
+                onClick={() => onToggle(tag)}
+                type="button"
+              >
+                <span>{tag}</span>
+                <span aria-hidden="true">{selectedTags.includes(tag) ? '×' : '+'}</span>
+              </button>
+            ))}
+            {!expanded && visibleTags.length < tags.length ? (
+              <button
+                aria-controls={optionsId}
+                aria-expanded={false}
+                aria-label="展开全部标签"
+                className="tg-tag-more"
+                onClick={() => {
+                  setExpanded(true)
+                  toggleRef.current?.focus()
+                }}
+                type="button"
+              >
+                <svg aria-hidden="true" viewBox="0 0 18 18" width="18" height="18" fill="currentColor">
+                  <circle cx="4" cy="9" r="1.5" />
+                  <circle cx="9" cy="9" r="1.5" />
+                  <circle cx="14" cy="9" r="1.5" />
+                </svg>
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <p className="tg-empty tg-filter-empty">{emptyMessage}</p>
+        )}
+      </div>
     </section>
   )
 }

@@ -1,36 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Photo } from '../types'
+import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 import { formatPhotoDateTime } from '../utils/formatPhotoDateTime'
-import { GoogleMapCanvas } from './GoogleMapCanvas'
+import { getPhotoMapPoints } from '../utils/photoMap'
+import { LeafletMapCanvas } from './LeafletMapCanvas'
 
 export type PhotoDetailProps = {
   className?: string
   getTagHref?: (tag: string) => string
-  mapApiKey?: string
+  mapOptions?: PhotoMapOptions
   photo: Photo
 }
 
-export function PhotoDetail({ className, getTagHref, mapApiKey, photo }: PhotoDetailProps) {
+export function PhotoDetail({ className, getTagHref, mapOptions, photo }: PhotoDetailProps) {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const formattedTakenAt = formatPhotoDateTime(photo.takenAt)
   const coordinate = photo.location
     ? `${photo.location.latitude.toFixed(4)}, ${photo.location.longitude.toFixed(4)}`
     : null
-  const mapPoints = useMemo(
-    () =>
-      photo.location
-        ? [
-            {
-              key: photo.id,
-              label: photo.location.label,
-              latitude: photo.location.latitude,
-              longitude: photo.location.longitude,
-            },
-          ]
-        : [],
-    [photo.id, photo.location],
-  )
+  const mapPoints = useMemo(() => getPhotoMapPoints([photo]), [photo])
 
   useEffect(() => {
     if (!isFullscreen) {
@@ -134,13 +122,13 @@ export function PhotoDetail({ className, getTagHref, mapApiKey, photo }: PhotoDe
             aria-labelledby={`photo-${photo.id}-map`}
           >
             <h2 id={`photo-${photo.id}-map`}>拍摄地点</h2>
-            <GoogleMapCanvas
-              apiKey={mapApiKey}
+            <LeafletMapCanvas
+              mapOptions={mapOptions}
               ariaLabel={`${photo.title}的拍摄地点`}
-              circleRadius={1600}
+              cluster={false}
               className="tg-photo-detail-map"
               points={mapPoints}
-              selectedKeys={[photo.id]}
+              selectedPhotoIds={[photo.id]}
               zoom={11}
             />
           </section>

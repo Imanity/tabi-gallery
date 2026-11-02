@@ -5,7 +5,7 @@ import { filterPhotos, getPhotoFacets } from '../utils/filterPhotos'
 const emptySearch: PhotoSearchState = {
   query: '',
   selectedTags: [],
-  selectedLocations: [],
+  selectedPhotoIds: [],
 }
 
 const toggleValue = (values: string[], value: string) =>
@@ -19,7 +19,7 @@ export function usePhotoSearch(
 ) {
   const [search, setSearch] = useState<PhotoSearchState>(() => ({
     query: initialSearch.query || '',
-    selectedLocations: [...new Set(initialSearch.selectedLocations || [])],
+    selectedPhotoIds: [...new Set(initialSearch.selectedPhotoIds || [])],
     selectedTags: [...new Set(initialSearch.selectedTags || [])],
   }))
 
@@ -30,10 +30,10 @@ export function usePhotoSearch(
     facets,
     results,
     search,
-    clearLocations: () =>
+    clearMapSelection: () =>
       setSearch((current) => ({
         ...current,
-        selectedLocations: [],
+        selectedPhotoIds: [],
       })),
     clearSearch: () => setSearch(emptySearch),
     clearTags: () =>
@@ -51,10 +51,10 @@ export function usePhotoSearch(
         ...current,
         selectedTags: toggleValue(current.selectedTags, tag),
       })),
-    toggleLocation: (location: string) =>
+    selectMapPhotos: (photoIds: string[]) =>
       setSearch((current) => ({
         ...current,
-        selectedLocations: toggleValue(current.selectedLocations, location),
+        selectedPhotoIds: [...new Set(photoIds)],
       })),
   }
 }

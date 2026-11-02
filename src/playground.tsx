@@ -29,10 +29,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <main style={{ maxWidth: 1120, margin: '0 auto', padding: 32 }}>
       <h1>Tabi Gallery Playground</h1>
-      <PhotoExplorer
-        googleMapsApiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
-        photos={demoPhotos}
-      />
+      <PhotoExplorer photos={demoPhotos} />
     </main>
   </StrictMode>,
 )

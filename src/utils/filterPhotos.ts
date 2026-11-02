@@ -5,7 +5,7 @@ const normalize = (value: string) => value.trim().toLowerCase()
 export function filterPhotos(photos: Photo[], search: PhotoSearchState) {
   const query = normalize(search.query)
   const tagSet = new Set(search.selectedTags)
-  const locationSet = new Set(search.selectedLocations)
+  const photoIdSet = new Set(search.selectedPhotoIds)
 
   return photos.filter((photo) => {
     const searchableText = normalize(
@@ -25,20 +25,20 @@ export function filterPhotos(photos: Photo[], search: PhotoSearchState) {
     const matchesQuery = query.length === 0 || searchableText.includes(query)
     const matchesTags =
       tagSet.size === 0 || photo.tags.some((tag) => tagSet.has(tag))
-    const matchesLocations =
-      locationSet.size === 0 ||
-      (photo.location ? locationSet.has(photo.location.label) : false)
+    const matchesMapSelection = photoIdSet.size === 0 || photoIdSet.has(photo.id)
 
-    return matchesQuery && matchesTags && matchesLocations
+    return matchesQuery && matchesTags && matchesMapSelection
   })
 }
 
 export function getPhotoFacets(photos: Photo[]) {
-  const tags = new Set<string>()
+  const tagCounts = new Map<string, number>()
   const locations = new Set<string>()
 
   photos.forEach((photo) => {
-    photo.tags.forEach((tag) => tags.add(tag))
+    new Set(photo.tags).forEach((tag) => {
+      tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
+    })
 
     if (photo.location) {
       locations.add(photo.location.label)
@@ -46,7 +46,9 @@ export function getPhotoFacets(photos: Photo[]) {
   })
 
   return {
-    tags: Array.from(tags).sort(),
+    tags: Array.from(tagCounts.keys())
+      .sort()
+      .sort((left, right) => tagCounts.get(right)! - tagCounts.get(left)!),
     locations: Array.from(locations).sort(),
   }
 }

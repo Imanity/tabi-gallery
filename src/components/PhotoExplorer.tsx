@@ -2,30 +2,30 @@ import { PhotoMasonry } from './PhotoMasonry'
 import { PhotoMapFilter } from './PhotoMapFilter'
 import { PhotoTagFilter } from './PhotoTagFilter'
 import { usePhotoSearch } from '../hooks/usePhotoSearch'
-import type { Photo } from '../types'
+import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 
 export type PhotoExplorerProps = {
   className?: string
   getPhotoHref?: (photo: Photo) => string
-  googleMapsApiKey?: string
+  mapOptions?: PhotoMapOptions
   photos: Photo[]
 }
 
 export function PhotoExplorer({
   className,
   getPhotoHref,
-  googleMapsApiKey,
+  mapOptions,
   photos,
 }: PhotoExplorerProps) {
   const {
-    clearLocations,
+    clearMapSelection,
     clearSearch,
     clearTags,
     facets,
     results,
     search,
-    toggleLocation,
+    selectMapPhotos,
     toggleTag,
   } = usePhotoSearch(photos)
 
@@ -46,18 +46,18 @@ export function PhotoExplorer({
       </div>
 
       <aside className="tg-explorer-sidebar" aria-label="照片筛选">
+        <PhotoMapFilter
+          mapOptions={mapOptions}
+          onClear={clearMapSelection}
+          onSelectPhotos={selectMapPhotos}
+          photos={photos}
+          selectedPhotoIds={search.selectedPhotoIds}
+        />
         <PhotoTagFilter
           onClear={clearTags}
           onToggle={toggleTag}
           selectedTags={search.selectedTags}
           tags={facets.tags}
-        />
-        <PhotoMapFilter
-          apiKey={googleMapsApiKey}
-          onClear={clearLocations}
-          onToggleLocation={toggleLocation}
-          photos={photos}
-          selectedLocations={search.selectedLocations}
         />
       </aside>
     </section>

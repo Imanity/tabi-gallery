@@ -6,6 +6,15 @@ export type PhotoLocation = {
   region?: string
 }
 
+export type PhotoMapOptions = {
+  /** Raster tile URL template. Defaults to the public OpenStreetMap tile service. */
+  tileUrl?: string
+  /** Tile provider attribution HTML, displayed on the map. */
+  attribution?: string
+  /** Maximum zoom supported by the tile provider. Defaults to 19. */
+  maxZoom?: number
+}
+
 export type PhotoImage = {
   src: string
   srcSet?: string
@@ -31,5 +40,6 @@ export type GalleryViewMode = 'masonry' | 'map'
 export type PhotoSearchState = {
   query: string
   selectedTags: string[]
-  selectedLocations: string[]
+  /** Photo IDs belonging to the single selected map marker; empty means no map filter. */
+  selectedPhotoIds: string[]
 }

@@ -45,16 +45,16 @@ export function GalleryPage({ photos }: { photos: Photo[] }) {
     <div className="my-gallery-layout">
       <PhotoMasonry photos={gallery.results} />
       <aside>
+        <PhotoMapFilter
+          photos={photos}
+          selectedPhotoIds={gallery.search.selectedPhotoIds}
+          onSelectPhotos={gallery.selectMapPhotos}
+          onClear={gallery.clearMapSelection}
+        />
         <PhotoTagFilter
           tags={gallery.facets.tags}
           selectedTags={gallery.search.selectedTags}
           onToggle={gallery.toggleTag}
-        />
-        <PhotoMapFilter
-          apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}
-          photos={photos}
-          selectedLocations={gallery.search.selectedLocations}
-          onToggleLocation={gallery.toggleLocation}
         />
       </aside>
     </div>
@@ -65,8 +65,71 @@ export function GalleryPage({ photos }: { photos: Photo[] }) {
 Use `PhotoDetail` to build a single-photo route. `PhotoExplorer` remains available
 as a ready-made masonry-and-sidebar composition.
 
-`PhotoMap` and `PhotoMapFilter` use the Google Maps JavaScript API. Pass a
-browser-restricted key through the `apiKey` prop; do not hard-code it in source.
+The default sidebar places a large map above the tag filter. `PhotoTagFilter`
+starts collapsed and keeps the first five tags visible; `collapsedTagLimit` sets
+that limit. `usePhotoSearch` orders tags by photo count, descending, with names
+breaking ties. The heading toggles the full list and shows the selected count.
+When more tags are hidden, a dashed ellipsis button after the visible tags
+expands the full list without a text hint.
+Both panels use a single heading, Map or Tags, without a subtitle.
+`PhotoMapFilter` filters through the map circles and does not render a separate
+location list.
+
+All map markers use the same fixed 24px size. Markers containing multiple photos
+show their photo count; a single photo uses a camera icon without a count. Existing
+markers are reused; cluster changes animate by moving and fading between parent
+and child locations. Hover labels show country or place names in horizontal
+text, wrapping long labels within a readable width, with a small gap from the marker.
+Single-photo markers also show a thumbnail below the name, loaded only when the
+tooltip opens. Previews fit the available map width and retain the full image;
+multi-photo markers keep a text-only label. Animations
+respect the system's reduced-motion preference. Locations are grouped by exact coordinates,
+then clustered by geographic distance with Supercluster as the map zooms.
+At zoom levels 0–3 each known country has one marker; intermediate levels split
+into nearby locations; the provider's maximum zoom shows every exact coordinate.
+Photos at the same coordinate share one location. Country grouping uses the
+existing `location.country` metadata; missing countries use spatial clustering.
+
+Clicking a marker selects its member photos. Clicking another marker replaces
+the selection; clicking the selected marker again or using the clear button removes
+the map filter. Other filters remain active. The map does not filter by place
+label. Existing consumers should replace `selectedLocations` / `onToggleLocation`
+with `selectedPhotoIds` / `onSelectPhotos`; the search hook now exposes
+`selectMapPhotos` and `clearMapSelection`.
+
+`PhotoMap`, `PhotoMapFilter`, and the maps in `PhotoDetail` / `PhotoExplorer`
+use Leaflet with OpenStreetMap raster tiles by default. No API key or environment
+variable is required. Leaflet is loaded when a map mounts; its CSS is included in
+`@imanity/tabi-gallery/style.css`.
+
+All four components accept optional `mapOptions: PhotoMapOptions`:
+
+```tsx
+<PhotoExplorer
+  photos={photos}
+  mapOptions={{
+    tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  }}
+/>
+```
+
+When using another raster tile provider, configure its URL, attribution HTML,
+and maximum zoom together. Attribution must remain visible. The default public
+OSM service has a [tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+and no availability guarantee; use another provider or self-hosted tiles if your
+traffic or availability requirements need it. Maps use the browser's normal
+caching and referrer behavior, without offline downloads or tile prefetching.
+
+Attribution uses smaller, subdued text and a text-only Leaflet link without a flag.
+Hovering or focusing the attribution restores full opacity; provider credits and
+links remain visible.
+
+When migrating existing consumers, remove the former `apiKey`, `mapApiKey`, and
+`googleMapsApiKey` props. The `Photo` data format is unchanged; selection updates
+do not recreate the map. Mouse-wheel zoom, zoom buttons, double-click, keyboard
+navigation, dragging, and pinch zoom are enabled.
 
 ## Build
 

@@ -31,7 +31,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test test/image-tool-core.test.mjs",
+    "test": "node --test test/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 127.0.0.1",
     "assets:build": "node scripts/build-assets.mjs",
@@ -40,15 +40,16 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@googlemaps/js-api-loader": "^2.1.3",
-    "sharp": "^0.35.3"
+    "leaflet": "^1.9.4",
+    "sharp": "^0.35.3",
+    "supercluster": "^9.1.0"
   },
   "peerDependencies": {
     "react": ">=18.2.0 <20",
     "react-dom": ">=18.2.0 <20"
   },
   "devDependencies": {
-    "@types/google.maps": "^3.66.7",
+    "@types/leaflet": "^1.9.22",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

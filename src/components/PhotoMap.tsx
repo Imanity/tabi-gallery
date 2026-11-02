@@ -1,35 +1,21 @@
 import { useMemo } from 'react'
-import type { Photo } from '../types'
+import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
-import { GoogleMapCanvas } from './GoogleMapCanvas'
+import { getPhotoMapPoints } from '../utils/photoMap'
+import { LeafletMapCanvas } from './LeafletMapCanvas'
 
 export type PhotoMapProps = {
-  apiKey?: string
+  mapOptions?: PhotoMapOptions
   className?: string
   photos: Photo[]
 }
 
-export function PhotoMap({ apiKey, className, photos }: PhotoMapProps) {
+export function PhotoMap({ className, mapOptions, photos }: PhotoMapProps) {
   const locatedPhotos = useMemo(
     () => photos.filter((photo) => photo.location),
     [photos],
   )
-  const mapPoints = useMemo(() => {
-    const locations = new Map<string, (typeof locatedPhotos)[number]>()
-
-    for (const photo of locatedPhotos) {
-      if (photo.location && !locations.has(photo.location.label)) {
-        locations.set(photo.location.label, photo)
-      }
-    }
-
-    return Array.from(locations.values()).map((photo) => ({
-      key: photo.location!.label,
-      label: photo.location!.label,
-      latitude: photo.location!.latitude,
-      longitude: photo.location!.longitude,
-    }))
-  }, [locatedPhotos])
+  const mapPoints = useMemo(() => getPhotoMapPoints(locatedPhotos), [locatedPhotos])
 
   if (locatedPhotos.length === 0) {
     return <p className="tg-empty">当前结果没有可显示在地图上的位置信息。</p>
@@ -37,8 +23,8 @@ export function PhotoMap({ apiKey, className, photos }: PhotoMapProps) {
 
   return (
     <div className={classNames('tg-map-shell', className)}>
-      <GoogleMapCanvas
-        apiKey={apiKey}
+      <LeafletMapCanvas
+        mapOptions={mapOptions}
         ariaLabel="照片地点分布"
         className="tg-map-canvas"
         points={mapPoints}

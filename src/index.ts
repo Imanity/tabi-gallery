@@ -23,5 +23,6 @@ export type {
   Photo,
   PhotoImage,
   PhotoLocation,
+  PhotoMapOptions,
   PhotoSearchState,
 } from './types'
