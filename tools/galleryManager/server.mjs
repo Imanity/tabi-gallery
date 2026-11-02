@@ -10,7 +10,7 @@ import { sendText, serveStatic } from './backend/http.mjs'
 import { openBrowser } from './backend/openBrowser.mjs'
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url))
-const frontendDir = path.join(currentDir, 'frontend')
+const frontendDir = path.resolve(currentDir, '../../dist/manager')
 
 function parseArgs(args) {
   const options = {
@@ -129,6 +129,12 @@ async function main() {
   if (options.help) {
     printHelp()
     return
+  }
+
+  try {
+    await access(path.join(frontendDir, 'index.html'))
+  } catch {
+    throw new Error('Manager assets are missing. Run npm run build:manager in tabi-gallery first.')
   }
 
   const projectRoot = await resolveProjectRoot(options.project)

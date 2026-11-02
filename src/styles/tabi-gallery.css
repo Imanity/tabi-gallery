@@ -263,6 +263,15 @@
   height: clamp(300px, 45vh, 400px);
 }
 
+.tg-location-picker-canvas {
+  height: 340px;
+  cursor: crosshair;
+}
+
+.leaflet-dragging .tg-leaflet-map-canvas .leaflet-marker-draggable {
+  transition: none;
+}
+
 .tg-leaflet-map-canvas .leaflet-control-attribution {
   padding: 0 4px;
   font-size: 10px;

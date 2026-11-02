@@ -711,6 +711,21 @@ export function validateImageOptions(options) {
   }
 }
 
+export function normalizeImportLocation(location) {
+  if (location == null) return undefined
+  const latitude = location.latitude === '' || location.latitude == null ? NaN : Number(location.latitude)
+  const longitude = location.longitude === '' || location.longitude == null ? NaN : Number(location.longitude)
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+    throw new Error('Location requires a latitude from -90 to 90 and longitude from -180 to 180.')
+  }
+  return {
+    label: String(location.label || '').trim() || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+    latitude, longitude,
+    country: location.country ? String(location.country) : undefined,
+    region: location.region ? String(location.region) : undefined,
+  }
+}
+
 function getHighestPhotoIndex(photos) {
   return photos.reduce((highest, photo) => {
     const fileName = path.parse(String(photo.image?.src || '')).name
@@ -726,6 +741,7 @@ export async function convertImages(userOptions) {
   }
 
   validateImageOptions(options)
+  const importLocation = normalizeImportLocation(options.location)
 
   const inputDir = path.resolve(options.input)
   const outputDir = path.resolve(options.output)
@@ -867,6 +883,10 @@ export async function convertImages(userOptions) {
       summary.written += 1
 
       const photo = createPhotoEntry(outputPath, configPath, galleryId, sourceHash)
+      if (importLocation) {
+        photo.location = { ...importLocation }
+        if (importLocation.country) photo.tags = [importLocation.country]
+      }
 
       if (!options.dryRun) {
         const metadata = await readImageMetadata(outputPath)

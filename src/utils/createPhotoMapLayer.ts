@@ -1,5 +1,6 @@
 import type { LatLng, Map as LeafletMap, Marker } from 'leaflet'
 import type { PhotoMapMarker } from './photoMap'
+import type { PhotoCoordinates } from '../types'
 
 type RenderedMarker = {
   marker: Marker
@@ -12,6 +13,7 @@ type LayerOptions = {
   getMarkers: (zoom: number, bounds: [number, number, number, number]) => PhotoMapMarker[]
   getSelection: () => string[]
   onSelect?: (photoIds: string[]) => void
+  onMove?: (position: PhotoCoordinates) => void
 }
 
 const transitionDuration = 260
@@ -49,13 +51,14 @@ function createMarkerContent(photoCount: number) {
 export function createPhotoMapLayer(
   leaflet: typeof import('leaflet'),
   map: LeafletMap,
-  { getMarkers, getSelection, onSelect }: LayerOptions,
+  { getMarkers, getSelection, onSelect, onMove }: LayerOptions,
 ) {
   const layers = leaflet.layerGroup().addTo(map)
   const rendered = new Map<string, RenderedMarker>()
   const failedPreviews = new Set<string>()
   let animationFrame: number | undefined
   let disposed = false
+  let dragging = false
 
   const cancelFrame = () => {
     if (animationFrame !== undefined) window.cancelAnimationFrame(animationFrame)
@@ -127,6 +130,8 @@ export function createPhotoMapLayer(
       }),
       // Handle Enter and Space together, without Leaflet's extra Enter keypress handler.
       keyboard: false,
+      draggable: Boolean(onMove),
+      autoPan: Boolean(onMove),
     })
     const record: RenderedMarker = { marker, point, retiring: false }
     // Build images on hover, so hidden tooltips do not download every photo.
@@ -137,6 +142,19 @@ export function createPhotoMapLayer(
     const element = marker.getElement()
     element?.setAttribute('aria-label', point.label)
     element?.setAttribute('role', onSelect ? 'button' : 'img')
+
+    if (onMove) {
+      marker.on('dragstart', () => {
+        dragging = true
+        marker.closeTooltip()
+      })
+      marker.on('dragend', () => {
+        dragging = false
+        if (record.retiring || disposed) return
+        const position = marker.getLatLng().wrap()
+        onMove({ latitude: position.lat, longitude: position.lng })
+      })
+    }
 
     if (onSelect) {
       const select = () => {
@@ -159,7 +177,7 @@ export function createPhotoMapLayer(
   }
 
   const redraw = () => {
-    if (disposed) return
+    if (disposed || dragging) return
     cancelFrame()
     const animate = !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
     const previous = [...rendered.values()].filter((record) => !record.retiring)

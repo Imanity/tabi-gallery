@@ -43,6 +43,7 @@ scripts/
 - `PhotoMasonry`：响应式瀑布流照片卡片。
 - `PhotoTagFilter`：受控的标签筛选组件，默认折叠时显示前 5 个标签，可通过 `collapsedTagLimit` 调整数量；标题按钮展开全部标签，并显示已选数量。
 - `PhotoMapFilter`：基于 Leaflet 的受控侧栏地图与地点筛选组件。
+- `PhotoLocationPicker`：复用展示画布的坐标选择组件，通过 `value` / `onChange` 双向同步位置，支持地图点击、标记拖动及 `mapOptions`。
 - `PhotoSearchInput`：可按需组装的文本搜索框。
 - `PhotoDetail`：单张照片的全屏预览、可跳转标签、格式化拍摄时间及单点地图。
 - `PhotoMap`：按经纬度放置标记的独立地点视图。
@@ -107,13 +108,20 @@ CLI 支持 AVIF、JPEG、PNG、TIFF 和 WebP 输入，处理流程为：
 
 `npm run tools:gallery -- --open` 默认在 `127.0.0.1:4387` 启动本地服务。前端可加载清单、新建和切换图库、选择输入与输出路径、执行追加导入、预览图片并编辑照片字段；还可维护 locale、标签、国家及其翻译。字段修改会在 500ms 防抖后自动保存；词表自动保存不会重建正在输入的编辑器，较早的保存响应也不会覆盖较新的内容。
 
+配置区先选择目录，再按列表呈现该目录中的图库 JSON，展示文件名、标题、照片数及当前选中状态。未登记到清单的图库也能直接打开，清单和词表文件不作为图库列出，格式损坏的 JSON 显示错误且不能选中。新建表单与当前图库元数据分开，创建 `<ID>.json` 并登记同目录的 `index.json`，拒绝覆盖文件或重复图库 ID。切换配置、切换目录、重新加载或导入前会等待当前自动保存完成；保存请求固定绑定原配置路径，过期响应不会覆盖后续编辑。
+
+导入区可为本批新增照片设置默认位置，照片编辑区可为单张照片打开选点弹窗。弹窗挂载公共的 `PhotoLocationPicker`，与展示端共用 `LeafletMapCanvas`、底图、署名和标记；支持点击地图、拖动红点，以及手工输入经纬度和选择国家。坐标更新保留当前缩放层级，手工输入超出视野的位置时会平移过去。只有点击应用才提交位置，取消不会更改照片；国家继续同步为自动标签。后端校验经纬度范围，导入位置只写入本次新增照片，已有照片的元数据保持不变。
+
+管理器前端通过独立 Vite 配置打包到 `dist/manager`，包括本地 React、Leaflet 和 CSS，不依赖远端脚本 CDN。`npm run build` 同时构建组件库和管理器，`npm run tools:gallery` 启动前会重建管理器；从消费者直接运行服务入口时，需要先在源码库执行一次 `npm run build:manager`。npm 包直接提供已构建的管理器。
+
 后端 API 包括：
 
 - `GET /api/manifest`：读取图库清单及其本地路径；
-- `POST /api/gallery`：创建图库配置并登记到清单；
+- `GET /api/configs?directory=...`：扫描所选目录的配置列表、照片数和错误信息；
+- `POST /api/gallery`：在指定 `directory` 内创建图库配置并登记到清单；
 - `GET/POST /api/taxonomy`：读取或保存标签/国家多语言词表；
 - `GET/POST /api/config`：读取或写入照片配置；
-- `POST /api/export`：执行图片转换；
+- `POST /api/export`：执行图片转换，可通过 `location` 为本批新增照片设置位置；
 - `POST /api/pick`：调用系统路径选择器；
 - `GET /api/asset`：读取本地图片供预览。
 
@@ -129,12 +137,13 @@ npm run build        # 生成 ESM、CommonJS、CSS 和类型声明
 npm pack --dry-run   # 检查 npm 包内容
 ```
 
-React 及 React DOM 被标记为外部依赖，不会打入产物。包提供：
+组件库产物将 React 及 React DOM 标记为外部依赖；管理器则单独打包自己的运行依赖。包提供：
 
 - `dist/index.js`：ESM
 - `dist/index.cjs`：CommonJS
 - `dist/index.d.ts`：类型入口
 - `dist/tabi-gallery.css`：样式
+- `dist/manager/`：可由本地服务直接提供的管理器页面与资源
 - 两个命令行入口：`tabi-gallery-images`、`tabi-gallery-manager`
 
 GitHub Actions 在推送和拉取请求时执行构建和测试；发布 GitHub Release 或手动触发工作流时执行 npm 发布。正式发布前需要为 npm 配置 Trusted Publishing。

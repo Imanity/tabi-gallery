@@ -177,8 +177,19 @@ Launch the local visual manager:
 npm run tools:gallery -- --open
 ```
 
-The manager provides a gallery list, gallery creation, path selection, batch
-imports, previews, and autosaved JSON metadata editing. Its vocabulary section
+Choose a configuration directory to see its JSON galleries as a selectable list
+with filenames, titles, photo counts, and the active selection. The list also
+includes galleries not yet registered in `index.json`; invalid JSON files are
+shown with an error. A separate creation form writes `<ID>.json` into that
+directory and registers it without replacing existing files. Pending edits are
+saved before switching configurations or directories.
+
+The manager provides path selection, batch imports, previews, and autosaved JSON
+metadata editing. Both imports and photo editing support a map location picker:
+click the map, drag its marker, or enter latitude and longitude, then apply the
+position. Import locations apply only to newly added photos. The picker reuses
+the same Leaflet + OSM canvas as the gallery and does not need an API key.
+Its vocabulary section
 can add tags/countries, configure locales and translations, and assign them to
 photos with tag checkboxes and a country selector. The selected country is also
 kept as an automatic photo tag, so it participates in tag filtering without
@@ -187,6 +198,11 @@ duplicating country selection in the editor.
 When started from the library repository, the manager auto-detects a sibling
 consumer that already has `public/data/galleries/index.json`. Use
 `--project <dir>` to select the consumer explicitly.
+
+`npm run build` also builds the manager into `dist/manager` for npm consumers.
+`npm run tools:gallery` rebuilds the manager before starting it; when running
+`node tools/galleryManager/server.mjs` directly from a checkout, run
+`npm run build:manager` first after editing the manager sources.
 
 ## Publish
 

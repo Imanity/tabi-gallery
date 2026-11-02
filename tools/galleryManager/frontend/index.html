@@ -18,30 +18,33 @@
         <div class="panel-body">
           <div class="grid">
             <label class="full-row">
-              Gallery manifest
+              Config directory
               <span class="path-row">
-                <input id="manifestPath" value="public/data/galleries/index.json" />
-                <button data-pick="manifestPath" data-kind="file" data-save="true">Choose</button>
+                <input id="configDirectory" value="public/data/galleries" />
+                <button data-pick="configDirectory" data-kind="directory" type="button">Choose directory</button>
               </span>
-            </label>
-            <label>
-              Saved galleries
-              <select id="gallerySelect">
-                <option value="">No galleries</option>
-              </select>
-            </label>
-            <label>
-              Gallery ID
-              <input id="galleryId" value="default" />
-            </label>
-            <label>
-              Gallery title
-              <input id="galleryTitle" value="Default gallery" />
             </label>
           </div>
           <div class="actions">
             <button id="loadManifestButton">Refresh gallery list</button>
-            <button class="primary" id="createGalleryButton">Create gallery</button>
+          </div>
+          <div class="gallery-workspace">
+            <div>
+              <h3 class="subheading">Configuration files <span id="configCount"></span></h3>
+              <ul class="config-list" id="configList" aria-label="Gallery configuration files"></ul>
+            </div>
+            <form class="create-gallery" id="createGalleryForm">
+              <h3 class="subheading">New configuration</h3>
+              <label>Gallery ID / filename<input id="newGalleryId" placeholder="e.g. 2026-tokyo" required pattern="[a-zA-Z0-9_-]+" /></label>
+              <label>Gallery title<input id="newGalleryTitle" placeholder="e.g. Tokyo trip" /></label>
+              <p class="help-text">Creates &lt;ID&gt;.json in the selected directory.</p>
+              <button class="primary" id="createGalleryButton" type="submit">Create configuration</button>
+            </form>
+          </div>
+          <div class="grid current-gallery">
+            <label>Selected gallery ID<input id="galleryId" readonly /></label>
+            <label>Selected gallery title<input id="galleryTitle" /></label>
+            <label class="full-row">Gallery manifest<input id="manifestPath" value="public/data/galleries/index.json" readonly /></label>
           </div>
         </div>
       </section>
@@ -109,11 +112,8 @@
               </span>
             </label>
             <label>
-              Gallery config
-              <span class="path-row">
-                <input id="configPath" value="public/data/galleries/default.json" />
-                <button data-pick="configPath" data-kind="file" data-save="true">Choose</button>
-              </span>
+              Selected config
+              <input id="configPath" readonly placeholder="Select a configuration above" />
             </label>
             <label>
               Import mode
@@ -143,6 +143,14 @@
               Overwrite unregistered output files
             </label>
           </div>
+          <div class="import-location">
+            <strong>Location for new photos</strong>
+            <p class="status" id="importLocationSummary">No default location.</p>
+            <div class="actions">
+              <button id="pickImportLocationButton" type="button">Choose on map</button>
+              <button id="clearImportLocationButton" type="button" hidden>Clear location</button>
+            </div>
+          </div>
           <div class="actions">
             <button class="primary" id="exportButton">Import photos</button>
             <button id="loadConfigButton">Load config</button>
@@ -165,6 +173,27 @@
         <pre class="log" id="log"></pre>
       </section>
     </main>
+
+    <dialog id="locationDialog" class="location-dialog" aria-labelledby="locationDialogTitle">
+      <div class="location-dialog-heading">
+        <h2 id="locationDialogTitle">Choose photo location</h2>
+        <button id="closeLocationButton" type="button" aria-label="Close location picker">×</button>
+      </div>
+      <p class="help-text">Click the map or drag the marker to choose a location. You can also enter coordinates below.</p>
+      <div id="locationMap"></div>
+      <form id="locationForm">
+        <div class="grid">
+          <label>Location name<input id="locationLabel" placeholder="Optional; coordinates are used when blank" /></label>
+          <label>Country<select id="locationCountry"></select></label>
+          <label>Latitude<input id="locationLatitude" type="number" min="-90" max="90" step="any" required /></label>
+          <label>Longitude<input id="locationLongitude" type="number" min="-180" max="180" step="any" required /></label>
+        </div>
+        <div class="actions">
+          <button id="applyLocationButton" class="primary" type="submit" disabled>Use this location</button>
+          <button id="cancelLocationButton" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="/app.js"></script>
   </body>

@@ -30,13 +30,14 @@
   ],
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run build:manager",
+    "build:manager": "vite build --config vite.manager.config.ts",
     "test": "node --test test/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 127.0.0.1",
     "assets:build": "node scripts/build-assets.mjs",
     "tools:images": "node tools/convert-images.mjs",
-    "tools:gallery": "node tools/galleryManager/server.mjs",
+    "tools:gallery": "npm run build:manager && node tools/galleryManager/server.mjs",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

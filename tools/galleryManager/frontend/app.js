@@ -1,3 +1,5 @@
+import { mountLocationPicker } from './mapPicker'
+
 const state = {
   photos: [],
   galleries: [],
@@ -12,11 +14,26 @@ const state = {
   taxonomySaveTimer: null,
   taxonomyRevision: 0,
   previewVersion: Date.now(),
+  loadedContext: null,
+  photoRevision: 0,
+  savedPhotoRevision: 0,
+  savePromise: null,
+  taxonomySavePromise: null,
+  taxonomyDirty: false,
+  switching: false,
+  importLocation: null,
+  locationPicker: null,
+  locationTarget: null,
 }
 
 const storageKey = 'tabi-gallery-manager:preferences-v3'
 
 const fields = {
+  configDirectory: document.querySelector('#configDirectory'),
+  configList: document.querySelector('#configList'),
+  configCount: document.querySelector('#configCount'),
+  newGalleryId: document.querySelector('#newGalleryId'),
+  newGalleryTitle: document.querySelector('#newGalleryTitle'),
   manifestPath: document.querySelector('#manifestPath'),
   taxonomyPath: document.querySelector('#taxonomyPath'),
   taxonomyLocales: document.querySelector('#taxonomyLocales'),
@@ -24,7 +41,6 @@ const fields = {
   taxonomyEditor: document.querySelector('#taxonomyEditor'),
   newTagId: document.querySelector('#newTagId'),
   newCountryId: document.querySelector('#newCountryId'),
-  gallerySelect: document.querySelector('#gallerySelect'),
   galleryId: document.querySelector('#galleryId'),
   galleryTitle: document.querySelector('#galleryTitle'),
   inputPath: document.querySelector('#inputPath'),
@@ -39,9 +55,16 @@ const fields = {
   status: document.querySelector('#status'),
   log: document.querySelector('#log'),
   photoList: document.querySelector('#photoList'),
+  locationDialog: document.querySelector('#locationDialog'),
+  locationMap: document.querySelector('#locationMap'),
+  locationLatitude: document.querySelector('#locationLatitude'),
+  locationLongitude: document.querySelector('#locationLongitude'),
+  locationLabel: document.querySelector('#locationLabel'),
+  locationCountry: document.querySelector('#locationCountry'),
 }
 
 const persistedFields = [
+  'configDirectory',
   'manifestPath',
   'taxonomyPath',
   'galleryId',
@@ -78,6 +101,9 @@ function writePreferences() {
 
 function applyPreferences() {
   const preferences = readPreferences()
+  if (!preferences.configDirectory && preferences.configPath) {
+    preferences.configDirectory = preferences.configPath.replace(/[\\/][^\\/]+$/, '')
+  }
 
   for (const key of persistedFields) {
     if (!(key in preferences)) {
@@ -203,7 +229,7 @@ function setNestedValue(photo, key, value) {
     const locationKey = key.replace('location.', '')
     photo.location[locationKey] =
       locationKey === 'latitude' || locationKey === 'longitude'
-        ? Number(value || 0)
+        ? (value === '' ? null : Number(value))
         : value
     return
   }
@@ -230,7 +256,9 @@ function getPreviewSrc(src) {
 }
 
 function input(label, key, value, type = 'text') {
-  return `<label>${label}<input data-field="${key}" type="${type}" value="${escapeHtml(String(value))}" /></label>`
+  const coordinateAttributes = key === 'location.latitude' ? 'min="-90" max="90" step="any"'
+    : key === 'location.longitude' ? 'min="-180" max="180" step="any"' : ''
+  return `<label>${label}<input data-field="${key}" type="${type}" ${coordinateAttributes} value="${escapeHtml(String(value))}" /></label>`
 }
 
 function textarea(label, key, value) {
@@ -295,7 +323,7 @@ function renderTagPicker(photo, photoIndex) {
   `
 }
 
-function renderCountrySelect(value) {
+function renderCountryOptions(value) {
   const currentId = resolvedTaxonomyId('country', value)
   const knownIds = new Set(state.taxonomy.countries.map((country) => country.id))
   const items = [...state.taxonomy.countries]
@@ -309,9 +337,6 @@ function renderCountrySelect(value) {
   }
 
   return `
-    <label>
-      Country
-      <select data-field="location.country">
         <option value="">Not set</option>
         ${items
           .map(
@@ -319,9 +344,11 @@ function renderCountrySelect(value) {
               `<option value="${escapeHtml(item.id)}"${item.id === currentId ? ' selected' : ''}>${escapeHtml(taxonomyLabel(item))} (${escapeHtml(item.id)})</option>`,
           )
           .join('')}
-      </select>
-    </label>
   `
+}
+
+function renderCountrySelect(value) {
+  return `<label>Country<select data-field="location.country">${renderCountryOptions(value)}</select></label>`
 }
 
 function renderPhotos() {
@@ -356,11 +383,12 @@ function renderPhotos() {
               ${input('Location', 'location.label', location.label || '')}
             </div>
             <div class="compact">
-              ${input('Latitude', 'location.latitude', location.latitude || '', 'number')}
-              ${input('Longitude', 'location.longitude', location.longitude || '', 'number')}
+              ${input('Latitude', 'location.latitude', location.latitude ?? '', 'number')}
+              ${input('Longitude', 'location.longitude', location.longitude ?? '', 'number')}
               ${renderCountrySelect(location.country || '')}
             </div>
             <div class="actions">
+              <button data-locate="${index}" type="button">Choose location on map</button>
               <button class="danger" data-remove="${index}">Remove</button>
             </div>
           </div>
@@ -370,16 +398,22 @@ function renderPhotos() {
     .join('')
 }
 
-function renderGalleryOptions(selectedId = '') {
+function renderGalleryOptions() {
+  fields.configCount.textContent = String(state.galleries.length)
   if (state.galleries.length === 0) {
-    fields.gallerySelect.innerHTML = '<option value="">No galleries</option>'
+    fields.configList.innerHTML = '<li class="status">No gallery configurations. Create one in this directory.</li>'
     return
   }
 
-  fields.gallerySelect.innerHTML = state.galleries
+  fields.configList.innerHTML = state.galleries
     .map(
-      (gallery) =>
-        `<option value="${escapeHtml(gallery.id)}"${gallery.id === selectedId ? ' selected' : ''}>${escapeHtml(gallery.title)} (${escapeHtml(gallery.id)})</option>`,
+      (gallery, index) => `<li><button class="config-item" type="button" data-config-index="${index}"
+          aria-current="${gallery.configPath === state.loadedContext?.configPath}"
+          ${gallery.error || state.switching ? 'disabled' : ''}>
+          <strong>${escapeHtml(gallery.title || gallery.name)}</strong>
+          <small>${escapeHtml(gallery.name)}${gallery.error ? '' : ` · ${gallery.photoCount} photos`}</small>
+          ${gallery.error ? `<small>${escapeHtml(gallery.error)}</small>` : ''}
+        </button></li>`,
     )
     .join('')
 }
@@ -457,23 +491,6 @@ function renderTaxonomy() {
   ].join('')
 }
 
-function applyGallerySelection(gallery) {
-  if (!gallery) {
-    return
-  }
-
-  fields.galleryId.value = gallery.id
-  fields.galleryTitle.value = gallery.title
-  fields.configPath.value = gallery.configPath
-
-  if (gallery.outputPath) {
-    fields.outputPath.value = gallery.outputPath
-  }
-
-  fields.gallerySelect.value = gallery.id
-  writePreferences()
-}
-
 function getExportOptions() {
   return {
     input: fields.inputPath.value,
@@ -482,6 +499,8 @@ function getExportOptions() {
     manifestPath: fields.manifestPath.value || 'public/data/galleries/index.json',
     galleryId: fields.galleryId.value,
     galleryTitle: fields.galleryTitle.value,
+    taxonomyPath: fields.taxonomyPath.value,
+    location: state.importLocation,
     mode: fields.mode.value,
     nameFormat: fields.nameFormat.value || '{index}',
     size: Number(fields.size.value || 1920),
@@ -491,20 +510,10 @@ function getExportOptions() {
   }
 }
 
-async function loadTaxonomy() {
-  const taxonomyPath = fields.taxonomyPath.value || 'public/data/gallery-taxonomy.json'
-  const result = await requestJson(`/api/taxonomy?path=${encodeURIComponent(taxonomyPath)}`)
-  fields.taxonomyPath.value = result.taxonomyPath
-  state.taxonomy = result.taxonomy
-  state.taxonomyRevision += 1
-  renderTaxonomy()
-  renderPhotos()
-  writePreferences()
-}
-
 async function saveTaxonomy({ refreshEditor = false } = {}) {
+  if (state.taxonomySavePromise) await state.taxonomySavePromise
   const revision = state.taxonomyRevision
-  const result = await requestJson('/api/taxonomy', {
+  const job = requestJson('/api/taxonomy', {
     method: 'POST',
     body: JSON.stringify({
       taxonomyPath: fields.taxonomyPath.value,
@@ -512,9 +521,13 @@ async function saveTaxonomy({ refreshEditor = false } = {}) {
       taxonomy: state.taxonomy,
     }),
   })
+  state.taxonomySavePromise = job
+  let result
+  try { result = await job } finally { state.taxonomySavePromise = null }
   fields.taxonomyPath.value = result.taxonomyPath
 
   if (revision === state.taxonomyRevision) {
+    state.taxonomyDirty = false
     state.taxonomy = result.taxonomy
 
     if (refreshEditor) {
@@ -530,60 +543,129 @@ async function saveTaxonomy({ refreshEditor = false } = {}) {
 
 function scheduleTaxonomySave() {
   state.taxonomyRevision += 1
+  state.taxonomyDirty = true
   clearTimeout(state.taxonomySaveTimer)
   state.taxonomySaveTimer = setTimeout(() => {
     saveTaxonomy().catch((error) => setStatus(error.message))
   }, 500)
 }
 
-async function loadManifest() {
-  const manifestPath = fields.manifestPath.value || 'public/data/galleries/index.json'
-  const result = await requestJson(`/api/manifest?path=${encodeURIComponent(manifestPath)}`)
+function updateControls() {
+  for (const id of ['exportButton', 'loadConfigButton', 'saveConfigButton', 'addPhotoButton', 'pickImportLocationButton']) {
+    document.getElementById(id).disabled = state.switching || !state.loadedContext
+  }
+  for (const field of [fields.configDirectory, fields.newGalleryId, fields.newGalleryTitle]) {
+    field.disabled = state.switching
+  }
+  for (const id of ['createGalleryButton', 'loadManifestButton', 'saveTaxonomyButton']) {
+    document.getElementById(id).disabled = state.switching
+  }
+  fields.galleryTitle.disabled = state.switching || !state.loadedContext
+  fields.photoList.inert = state.switching
+  fields.taxonomyEditor.inert = state.switching
+  fields.configList.setAttribute('aria-busy', String(state.switching))
+  renderGalleryOptions()
+}
+
+async function flushPendingChanges() {
+  clearTimeout(state.saveTimer)
+  clearTimeout(state.taxonomySaveTimer)
+  if (state.taxonomySavePromise) await state.taxonomySavePromise
+  if (state.taxonomyDirty) await saveTaxonomy()
+  if (state.savePromise) await state.savePromise
+  if (state.photoRevision !== state.savedPhotoRevision) await saveConfig()
+}
+
+async function switchGalleryContext(action) {
+  if (state.switching) return
+  state.switching = true
+  updateControls()
+  try {
+    await flushPendingChanges()
+    await action()
+  } finally {
+    state.switching = false
+    updateControls()
+  }
+}
+
+function applyLoadedGallery(result, outputPath = '') {
+  if (state.loadedContext?.configPath !== result.configPath) {
+    state.importLocation = null
+    renderImportLocation()
+  }
+  state.loadedContext = {
+    configPath: result.configPath,
+    galleryId: result.gallery.id,
+    manifestPath: fields.manifestPath.value,
+    taxonomyPath: fields.taxonomyPath.value,
+  }
+  fields.configPath.value = result.configPath
+  fields.galleryId.value = result.gallery.id
+  fields.galleryTitle.value = result.gallery.title
+  if (outputPath) fields.outputPath.value = outputPath
+  state.photos = result.gallery.photos
+  state.photoRevision = 0
+  state.savedPhotoRevision = 0
+  state.previewVersion = Date.now()
+  renderPhotos()
+  renderGalleryOptions()
+  writePreferences()
+}
+
+async function loadManifest(preferredPath = '') {
+  const directory = fields.configDirectory.value || 'public/data/galleries'
+  const result = await requestJson(`/api/configs?directory=${encodeURIComponent(directory)}`)
+  const selectedPath = preferredPath || state.loadedContext?.configPath || fields.configPath.value
+  const selected = result.configs.find((gallery) => !gallery.error && gallery.configPath === selectedPath) ||
+    result.configs.find((gallery) => !gallery.error)
+  const taxonomy = await requestJson(`/api/taxonomy?path=${encodeURIComponent(result.taxonomyPath)}`)
+  const config = selected
+    ? await requestJson(`/api/config?path=${encodeURIComponent(selected.configPath)}`) : null
+  fields.configDirectory.value = result.directory
   fields.manifestPath.value = result.manifestPath
   fields.taxonomyPath.value = result.taxonomyPath
-  state.galleries = result.galleries
-  await loadTaxonomy()
-  const selected =
-    state.galleries.find((gallery) => gallery.id === fields.galleryId.value) ||
-    state.galleries[0]
-  renderGalleryOptions(selected?.id)
-
-  if (selected) {
-    applyGallerySelection(selected)
-    await loadConfig()
+  state.galleries = result.configs
+  state.taxonomy = taxonomy.taxonomy
+  state.taxonomyRevision += 1
+  state.taxonomyDirty = false
+  renderTaxonomy()
+  if (config) {
+    applyLoadedGallery(config, selected.outputPath)
+  } else {
+    state.loadedContext = null
+    state.photos = []
+    state.photoRevision = state.savedPhotoRevision = 0
+    state.importLocation = null
+    fields.configPath.value = fields.galleryId.value = fields.galleryTitle.value = ''
+    renderPhotos()
+    renderImportLocation()
   }
-
+  renderGalleryOptions()
   setStatus(`Loaded ${state.galleries.length} gallery configuration(s).`)
   writePreferences()
-  return selected
 }
 
 async function createGallery() {
   const result = await requestJson('/api/gallery', {
     method: 'POST',
     body: JSON.stringify({
-      manifestPath: fields.manifestPath.value,
-      id: fields.galleryId.value,
-      title: fields.galleryTitle.value,
+      directory: fields.configDirectory.value,
+      id: fields.newGalleryId.value,
+      title: fields.newGalleryTitle.value,
     }),
   })
-  fields.manifestPath.value = result.manifestPath
-  fields.configPath.value = result.configPath
-  fields.outputPath.value = result.outputPath
-  state.galleries = result.galleries
-  state.photos = []
-  renderGalleryOptions(result.gallery.id)
-  applyGallerySelection({
-    ...result.gallery,
-    configPath: result.configPath,
-    outputPath: result.outputPath,
-  })
-  renderPhotos()
+  await loadManifest(result.configPath)
+  fields.newGalleryId.value = ''
+  fields.newGalleryTitle.value = ''
   setStatus(`Created gallery: ${result.gallery.title}.`)
 }
 
 async function saveConfig() {
-  const configPath = fields.configPath.value
+  clearTimeout(state.saveTimer)
+  if (state.savePromise) await state.savePromise
+  const context = state.loadedContext
+  const configPath = context?.configPath
 
   if (!configPath) {
     setStatus('Set a config file path before saving.')
@@ -591,26 +673,37 @@ async function saveConfig() {
   }
 
   state.photos.forEach(syncCountryTag)
-
-  const result = await requestJson('/api/config', {
+  const revision = state.photoRevision
+  const job = requestJson('/api/config', {
     method: 'POST',
     body: JSON.stringify({
       configPath,
-      manifestPath: fields.manifestPath.value,
-      taxonomyPath: fields.taxonomyPath.value,
-      galleryId: fields.galleryId.value,
+      manifestPath: context.manifestPath,
+      taxonomyPath: context.taxonomyPath,
+      galleryId: context.galleryId,
       galleryTitle: fields.galleryTitle.value,
       photos: state.photos,
     }),
   })
-  fields.galleryId.value = result.gallery.id
-  fields.galleryTitle.value = result.gallery.title
-  state.photos = result.gallery.photos
+  state.savePromise = job
+  let result
+  try { result = await job } finally { state.savePromise = null }
+  if (state.loadedContext === context) {
+    state.savedPhotoRevision = revision
+    if (revision === state.photoRevision) state.photos = result.gallery.photos
+    const gallery = state.galleries.find((item) => item.configPath === configPath)
+    if (gallery) {
+      gallery.title = result.gallery.title
+      gallery.photoCount = result.gallery.photos.length
+    }
+    renderGalleryOptions()
+  }
   writePreferences()
   setStatus('Gallery config saved.')
 }
 
 function scheduleSave() {
+  state.photoRevision += 1
   clearTimeout(state.saveTimer)
   state.saveTimer = setTimeout(() => {
     saveConfig().catch((error) => setStatus(error.message))
@@ -618,20 +711,15 @@ function scheduleSave() {
 }
 
 async function loadConfig() {
-  const configPath = fields.configPath.value || 'public/data/galleries/default.json'
+  const configPath = state.loadedContext?.configPath
+  if (!configPath) return
   const result = await requestJson(`/api/config?path=${encodeURIComponent(configPath)}`)
-  fields.configPath.value = result.configPath
-  fields.galleryId.value = result.gallery.id
-  fields.galleryTitle.value = result.gallery.title
-  fields.gallerySelect.value = result.gallery.id
-  state.photos = result.gallery.photos
-  state.previewVersion = Date.now()
-  renderPhotos()
-  writePreferences()
+  applyLoadedGallery(result)
   setStatus(`Loaded ${state.photos.length} photo(s).`)
 }
 
 async function exportImages() {
+  if (!state.loadedContext) throw new Error('Select or create a gallery configuration first.')
   if (fields.mode.value === 'replace') {
     const confirmed = window.confirm(
       'Replace mode removes all current photo records from this gallery config. Continue?',
@@ -647,15 +735,7 @@ async function exportImages() {
     method: 'POST',
     body: JSON.stringify(getExportOptions()),
   })
-  state.photos = result.gallery.photos
-  fields.configPath.value = result.configPath
-  fields.manifestPath.value = result.manifestPath
-  fields.galleryId.value = result.gallery.id
-  fields.galleryTitle.value = result.gallery.title
-  state.previewVersion = Date.now()
-  renderPhotos()
-  await loadManifest()
-  fields.gallerySelect.value = result.gallery.id
+  await loadManifest(result.configPath)
   writePreferences()
   setStatus(
     `Done. Added: ${result.summary.added}, skipped: ${result.summary.skipped}, failed: ${result.summary.failed}, total: ${result.summary.total}.`,
@@ -684,9 +764,93 @@ async function pickPath(button) {
 
   if (result.path) {
     target.value = result.path
+    if (target === fields.configDirectory) {
+      await switchGalleryContext(() => loadManifest())
+    }
     writePreferences()
   }
 }
+
+function renderImportLocation() {
+  const location = state.importLocation
+  document.querySelector('#importLocationSummary').textContent = location
+    ? `${location.label} · ${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
+    : 'No default location.'
+  document.querySelector('#clearImportLocationButton').hidden = !location
+}
+
+function readPickerCoordinates() {
+  const latitude = fields.locationLatitude.value === '' ? NaN : Number(fields.locationLatitude.value)
+  const longitude = fields.locationLongitude.value === '' ? NaN : Number(fields.locationLongitude.value)
+  return Number.isFinite(latitude) && Number.isFinite(longitude) && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+    ? { latitude, longitude } : undefined
+}
+
+function updateLocationPicker() {
+  const value = readPickerCoordinates()
+  document.querySelector('#applyLocationButton').disabled = !value
+  state.locationPicker?.update({ value, label: fields.locationLabel.value.trim() || 'Photo location' })
+}
+
+function openLocationPicker(target) {
+  if (!state.loadedContext || state.switching) return
+  const location = target === 'import' ? state.importLocation : state.photos[target]?.location
+  state.locationTarget = target
+  fields.locationLabel.value = location?.label || ''
+  fields.locationLatitude.value = location?.latitude ?? ''
+  fields.locationLongitude.value = location?.longitude ?? ''
+  fields.locationCountry.innerHTML = renderCountryOptions(location?.country || '')
+  fields.locationDialog.showModal()
+  state.locationPicker = mountLocationPicker(fields.locationMap, {
+    value: readPickerCoordinates(),
+    label: fields.locationLabel.value.trim() || 'Photo location',
+    onChange(position) {
+      fields.locationLatitude.value = String(Number(position.latitude.toFixed(7)))
+      fields.locationLongitude.value = String(Number(position.longitude.toFixed(7)))
+      updateLocationPicker()
+    },
+  })
+  updateLocationPicker()
+}
+
+fields.locationDialog.addEventListener('close', () => {
+  state.locationPicker?.destroy()
+  state.locationPicker = null
+  state.locationTarget = null
+})
+for (const field of [fields.locationLatitude, fields.locationLongitude, fields.locationLabel]) {
+  field.addEventListener('input', updateLocationPicker)
+}
+for (const id of ['closeLocationButton', 'cancelLocationButton']) {
+  document.getElementById(id).addEventListener('click', () => fields.locationDialog.close())
+}
+document.querySelector('#locationForm').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const coordinates = readPickerCoordinates()
+  if (!coordinates) return
+  const location = {
+    ...coordinates,
+    label: fields.locationLabel.value.trim() || `${coordinates.latitude.toFixed(6)}, ${coordinates.longitude.toFixed(6)}`,
+    country: fields.locationCountry.value || undefined,
+  }
+  if (state.locationTarget === 'import') {
+    state.importLocation = location
+    renderImportLocation()
+  } else {
+    const photo = state.photos[state.locationTarget]
+    if (!photo) return
+    photo.location = { ...photo.location, ...location }
+    syncCountryTag(photo)
+    renderPhotos()
+    scheduleSave()
+  }
+  fields.locationDialog.close()
+})
+document.querySelector('#pickImportLocationButton').addEventListener('click', () => openLocationPicker('import'))
+document.querySelector('#clearImportLocationButton').addEventListener('click', () => {
+  state.importLocation = null
+  renderImportLocation()
+})
 
 function addTaxonomyItem(kind) {
   const inputField = kind === 'tag' ? fields.newTagId : fields.newCountryId
@@ -718,19 +882,20 @@ for (const key of persistedFields) {
 }
 
 document.querySelector('#exportButton').addEventListener('click', () => {
-  exportImages().catch((error) => setStatus(error.message))
+  switchGalleryContext(exportImages).catch((error) => setStatus(error.message))
 })
 
 document.querySelector('#loadManifestButton').addEventListener('click', () => {
-  loadManifest().catch((error) => setStatus(error.message))
+  switchGalleryContext(() => loadManifest()).catch((error) => setStatus(error.message))
 })
 
-document.querySelector('#createGalleryButton').addEventListener('click', () => {
-  createGallery().catch((error) => setStatus(error.message))
+document.querySelector('#createGalleryForm').addEventListener('submit', (event) => {
+  event.preventDefault()
+  switchGalleryContext(createGallery).catch((error) => setStatus(error.message))
 })
 
 document.querySelector('#loadConfigButton').addEventListener('click', () => {
-  loadConfig().catch((error) => setStatus(error.message))
+  switchGalleryContext(loadConfig).catch((error) => setStatus(error.message))
 })
 
 document.querySelector('#saveConfigButton').addEventListener('click', () => {
@@ -751,6 +916,7 @@ document.querySelector('#addCountryButton').addEventListener('click', () => {
 })
 
 document.querySelector('#addPhotoButton').addEventListener('click', () => {
+  if (!state.loadedContext || state.switching) return
   const id = `${fields.galleryId.value || 'gallery'}-${Date.now().toString(36)}`
   state.photos.push({
     id,
@@ -763,11 +929,22 @@ document.querySelector('#addPhotoButton').addEventListener('click', () => {
   scheduleSave()
 })
 
-fields.gallerySelect.addEventListener('change', () => {
-  const gallery = state.galleries.find((item) => item.id === fields.gallerySelect.value)
-  applyGallerySelection(gallery)
-  loadConfig().catch((error) => setStatus(error.message))
+fields.configList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-config-index]')
+  if (!button || button.disabled) return
+  const gallery = state.galleries[Number(button.dataset.configIndex)]
+  if (!gallery || gallery.configPath === state.loadedContext?.configPath) return
+  switchGalleryContext(async () => {
+    const result = await requestJson(`/api/config?path=${encodeURIComponent(gallery.configPath)}`)
+    applyLoadedGallery(result, gallery.outputPath)
+    setStatus(`Loaded ${state.photos.length} photo(s).`)
+  }).catch((error) => setStatus(error.message))
 })
+
+fields.configDirectory.addEventListener('change', () => {
+  switchGalleryContext(() => loadManifest()).catch((error) => setStatus(error.message))
+})
+fields.galleryTitle.addEventListener('input', scheduleSave)
 
 fields.taxonomyLocales.addEventListener('change', () => {
   const previousLocales = state.taxonomy.locales
@@ -926,6 +1103,11 @@ fields.photoList.addEventListener('change', (event) => {
 })
 
 fields.photoList.addEventListener('click', (event) => {
+  const locationButton = event.target.closest('[data-locate]')
+  if (locationButton) {
+    openLocationPicker(Number(locationButton.dataset.locate))
+    return
+  }
   const button = event.target.closest('[data-remove]')
 
   if (!button) {
@@ -940,4 +1122,5 @@ fields.photoList.addEventListener('click', (event) => {
 applyPreferences()
 renderTaxonomy()
 renderPhotos()
-loadManifest().catch((error) => setStatus(error.message))
+renderImportLocation()
+switchGalleryContext(() => loadManifest()).catch((error) => setStatus(error.message))

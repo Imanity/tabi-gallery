@@ -158,14 +158,20 @@ test('append mode preserves existing photos, continues numbering, and skips dupl
     }
     const first = await convertImages({ ...options, input: firstInput })
     first.gallery.photos[0].title = 'Edited title'
+    const existingLocation = { label: 'Original place', latitude: 1, longitude: 2 }
+    first.gallery.photos[0].location = existingLocation
     await writeGalleryConfig(configPath, first.gallery)
-    const second = await convertImages({ ...options, input: secondInput })
+    const importLocation = { label: 'Tokyo', latitude: 35.1234567, longitude: 139.7654321, country: 'japan' }
+    const second = await convertImages({ ...options, input: secondInput, location: importLocation })
     const duplicate = await convertImages({ ...options, input: duplicateInput })
 
     assert.equal(first.summary.added, 1)
     assert.equal(second.summary.added, 1)
     assert.equal(second.summary.total, 2)
     assert.equal(second.photos[0].title, 'Edited title')
+    assert.deepEqual(JSON.parse(JSON.stringify(second.photos[0].location)), existingLocation)
+    assert.deepEqual(JSON.parse(JSON.stringify(second.photos[1].location)), importLocation)
+    assert.deepEqual(second.photos[1].tags, ['japan'])
     assert.match(second.photos[0].image.src, /00001\.jpg$/)
     assert.match(second.photos[1].image.src, /00002\.jpg$/)
     assert.equal(duplicate.summary.added, 0)

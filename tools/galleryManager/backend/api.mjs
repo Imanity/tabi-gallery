@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { writeFile } from 'node:fs/promises'
 import {
   convertImages,
   createGalleryConfig,
@@ -7,6 +8,8 @@ import {
   normalizeGalleryId,
   normalizeGalleryTaxonomy,
   normalizePhotoTaxonomy,
+  normalizeForCompare,
+  normalizeImportLocation,
   pathExists,
   readGalleryConfig,
   readGalleryManifest,
@@ -18,6 +21,7 @@ import {
   writeGalleryTaxonomy,
 } from '../../image-tool-core.mjs'
 import { resolvePhotoAssetPath } from './assets.mjs'
+import { listGalleryConfigs } from './configs.mjs'
 import { readJsonBody, sendFile, sendJson } from './http.mjs'
 import { pickDirectory, pickFile } from './pathPicker.mjs'
 
@@ -37,7 +41,7 @@ function getDefaultTaxonomyPath(manifestPath) {
     return path.join(path.dirname(manifestDirectory), 'gallery-taxonomy.json')
   }
 
-  return path.resolve(defaultTaxonomyPath)
+  return path.join(manifestDirectory, 'gallery-taxonomy.json')
 }
 
 function assertTaxonomyReferences(photos, taxonomy, galleryId) {
@@ -101,6 +105,21 @@ export function createApiHandler() {
         return
       }
 
+      if (request.method === 'GET' && url.pathname === '/api/configs') {
+        const listing = await listGalleryConfigs(
+          url.searchParams.get('directory') || path.dirname(defaultManifestPath),
+        )
+        const manifestPath = path.join(listing.directory, 'index.json')
+        const manifest = await getManifestResponse(manifestPath)
+        sendJson(response, 200, {
+          ...manifest, ...listing,
+          configs: listing.configs.map((config) => ({
+            ...config, outputPath: config.id ? getSuggestedOutputPath(manifestPath, config.id) : '',
+          })),
+        })
+        return
+      }
+
       if (request.method === 'GET' && url.pathname === '/api/taxonomy') {
         const taxonomyPath = path.resolve(
           url.searchParams.get('path') || defaultTaxonomyPath,
@@ -116,9 +135,13 @@ export function createApiHandler() {
         const manifestPath = path.resolve(body.manifestPath || defaultManifestPath)
         const normalizedTaxonomy = normalizeGalleryTaxonomy(body.taxonomy || {})
         const manifest = await readGalleryManifest(manifestPath)
-
-        for (const entry of manifest.galleries) {
-          const galleryPath = resolveManifestConfigPath(manifestPath, entry.config)
+        const listing = await listGalleryConfigs(path.dirname(manifestPath))
+        const referencedPaths = [
+          ...manifest.galleries.map((entry) => resolveManifestConfigPath(manifestPath, entry.config)),
+          ...listing.configs.filter((config) => !config.error).map((config) => config.configPath),
+        ]
+        const galleryPaths = new Map(referencedPaths.map((galleryPath) => [normalizeForCompare(galleryPath), galleryPath]))
+        for (const galleryPath of galleryPaths.values()) {
           const gallery = await readGalleryConfig(galleryPath)
           assertTaxonomyReferences(gallery.photos, normalizedTaxonomy, gallery.id)
         }
@@ -136,7 +159,10 @@ export function createApiHandler() {
 
       if (request.method === 'POST' && url.pathname === '/api/gallery') {
         const body = await readJsonBody(request)
-        const manifestPath = path.resolve(body.manifestPath || defaultManifestPath)
+        const directory = path.resolve(body.directory || path.dirname(body.manifestPath || defaultManifestPath))
+        const manifestPath = body.directory ? path.join(directory, 'index.json')
+          : path.resolve(body.manifestPath || defaultManifestPath)
+        if (!String(body.id || '').trim()) throw new Error('Enter a gallery ID.')
         const galleryId = normalizeGalleryId(body.id)
         const title = String(body.title || galleryId).trim()
         const manifest = await readGalleryManifest(manifestPath)
@@ -145,14 +171,21 @@ export function createApiHandler() {
           throw new Error(`Gallery already exists: ${galleryId}`)
         }
 
-        const configPath = path.join(path.dirname(manifestPath), `${galleryId}.json`)
+        const listing = await listGalleryConfigs(directory)
+        if (listing.configs.some((config) => config.id === galleryId)) {
+          throw new Error(`Gallery already exists in this directory: ${galleryId}`)
+        }
+        const configPath = path.join(directory, `${galleryId}.json`)
+        if (normalizeForCompare(configPath) === normalizeForCompare(manifestPath)) {
+          throw new Error('The gallery filename must be different from index.json.')
+        }
 
         if (await pathExists(configPath)) {
           throw new Error(`Config file already exists: ${configPath}`)
         }
 
         const gallery = createGalleryConfig({ id: galleryId, title })
-        await writeGalleryConfig(configPath, gallery)
+        await writeFile(configPath, `${JSON.stringify(gallery, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
         await upsertGalleryManifest(manifestPath, configPath, gallery)
         sendJson(response, 201, {
           gallery,
@@ -179,11 +212,14 @@ export function createApiHandler() {
         })
         const taxonomyPath = path.resolve(body.taxonomyPath || defaultTaxonomyPath)
         const taxonomy = await readGalleryTaxonomy(taxonomyPath)
-        assertTaxonomyReferences(body.photos || [], taxonomy, current.id)
+        const photos = (body.photos || []).map((photo) => ({
+          ...photo, location: normalizeImportLocation(photo.location),
+        }))
+        assertTaxonomyReferences(photos, taxonomy, current.id)
         const gallery = createGalleryConfig({
           id: current.id,
           title: body.galleryTitle || current.title,
-          photos: normalizePhotoTaxonomy(body.photos || [], taxonomy),
+          photos: normalizePhotoTaxonomy(photos, taxonomy),
         })
         await writeGalleryConfig(configPath, gallery)
 
@@ -197,7 +233,13 @@ export function createApiHandler() {
 
       if (request.method === 'POST' && url.pathname === '/api/export') {
         const body = await readJsonBody(request)
+        const location = normalizeImportLocation(body.location)
+        if (location?.country) {
+          const taxonomy = await readGalleryTaxonomy(path.resolve(body.taxonomyPath || defaultTaxonomyPath))
+          assertTaxonomyReferences([{ location }], taxonomy, body.galleryId || 'import')
+        }
         const result = await convertImages({
+          location,
           input: body.input,
           output: body.output,
           configPath: body.configPath || defaultConfigPath,

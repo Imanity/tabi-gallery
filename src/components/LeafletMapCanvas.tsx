@@ -1,6 +1,6 @@
-import type { Map as LeafletMap } from 'leaflet'
+import type { LeafletMouseEvent, Map as LeafletMap } from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PhotoMapOptions } from '../types'
+import type { PhotoCoordinates, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 import { createPhotoMapLayer } from '../utils/createPhotoMapLayer'
 import { createPhotoMapIndex, type PhotoMapPoint } from '../utils/photoMap'
@@ -11,6 +11,7 @@ type LeafletMapCanvasProps = {
   cluster?: boolean
   mapOptions?: PhotoMapOptions
   onSelect?: (photoIds: string[]) => void
+  onPositionChange?: (position: PhotoCoordinates) => void
   points: PhotoMapPoint[]
   selectedPhotoIds?: string[]
   zoom?: number
@@ -31,6 +32,7 @@ export function LeafletMapCanvas({
   cluster = true,
   mapOptions,
   onSelect,
+  onPositionChange,
   points,
   selectedPhotoIds = [],
   zoom = 5,
@@ -39,6 +41,8 @@ export function LeafletMapCanvas({
   const mapRef = useRef<LeafletMap | null>(null)
   const markerLayerRef = useRef<ReturnType<typeof createPhotoMapLayer> | null>(null)
   const onSelectRef = useRef(onSelect)
+  const onPositionChangeRef = useRef(onPositionChange)
+  const initializedViewRef = useRef<LeafletMap | null>(null)
   const selectionRef = useRef(selectedPhotoIds)
   const [instance, setInstance] = useState<MapInstance | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -46,12 +50,14 @@ export function LeafletMapCanvas({
   const attribution = mapOptions?.attribution ?? defaultAttribution
   const maxZoom = mapOptions?.maxZoom ?? 19
   const interactive = Boolean(onSelect)
+  const picking = Boolean(onPositionChange)
   const getMarkers = useMemo(() => createPhotoMapIndex(points, maxZoom), [maxZoom, points])
 
   useEffect(() => {
     onSelectRef.current = onSelect
+    onPositionChangeRef.current = onPositionChange
     selectionRef.current = selectedPhotoIds
-  }, [onSelect, selectedPhotoIds])
+  }, [onSelect, onPositionChange, selectedPhotoIds])
 
   useEffect(() => {
     if (!canvasRef.current) return
@@ -117,6 +123,12 @@ export function LeafletMapCanvas({
     if (!instance || instance.map !== mapRef.current) return
     const { leaflet, map } = instance
     const bounds = leaflet.latLngBounds(points.map((point) => [point.latitude, point.longitude]))
+    if (picking && initializedViewRef.current === map) {
+      if (points.length === 1 && !map.getBounds().contains(bounds.getCenter())) {
+        map.panTo(bounds.getCenter())
+      }
+      return
+    }
     if (points.length > 1) {
       map.fitBounds(bounds, { maxZoom: zoom, padding: [30, 30] })
     } else if (points.length === 1) {
@@ -124,7 +136,18 @@ export function LeafletMapCanvas({
     } else {
       map.setView([20, 0], 2)
     }
-  }, [instance, points, zoom])
+    initializedViewRef.current = map
+  }, [instance, picking, points, zoom])
+
+  useEffect(() => {
+    if (!instance || instance.map !== mapRef.current || !picking) return
+    const pick = (event: LeafletMouseEvent) => {
+      const position = event.latlng.wrap()
+      onPositionChangeRef.current?.({ latitude: position.lat, longitude: position.lng })
+    }
+    instance.map.on('click', pick)
+    return () => { instance.map.off('click', pick) }
+  }, [instance, picking])
 
   useEffect(() => {
     if (!instance || instance.map !== mapRef.current) return
@@ -133,6 +156,7 @@ export function LeafletMapCanvas({
       getMarkers: (zoom, bounds) => getMarkers(cluster ? zoom : maxZoom, bounds),
       getSelection: () => selectionRef.current,
       onSelect: interactive ? (photoIds) => onSelectRef.current?.(photoIds) : undefined,
+      onMove: picking ? (position) => onPositionChangeRef.current?.(position) : undefined,
     })
     markerLayerRef.current = markerLayer
     markerLayer.redraw()
@@ -142,7 +166,7 @@ export function LeafletMapCanvas({
       markerLayer.remove()
       if (markerLayerRef.current === markerLayer) markerLayerRef.current = null
     }
-  }, [cluster, getMarkers, instance, interactive, maxZoom])
+  }, [cluster, getMarkers, instance, interactive, maxZoom, picking])
 
   useEffect(() => {
     markerLayerRef.current?.updateSelection(selectedPhotoIds)
