@@ -106,7 +106,7 @@ CLI 支持 AVIF、JPEG、PNG、TIFF 和 WebP 输入，处理流程为：
 
 ## 本地可视化管理器
 
-管理器与 CLI 可在导入后通过已登录的 Codex CLI 自动评价照片，提供持久化任务队列、失败重试和 prompt 设置；共享文件锁防止后台结果与表单保存相互覆盖。`createPhotoRandomValues` / `rankPhotosByScore` 提供可复用的稳定评分加权随机排列工具。详见 [AI 评价说明](ai-photo-reviews.md)。
+管理器与 CLI 可在导入后通过已登录的 Codex CLI 自动评价照片，提供持久化任务队列、失败重试和 prompt 设置；共享文件锁防止后台结果与表单保存相互覆盖。`createPhotoRandomValues` / `rankPhotosByScore` 提供稳定的分数小幅扰动排序，`sortPhotosByScore` 提供严格的评分降序排序。详见 [AI 评价说明](ai-photo-reviews.md)。
 
 `npm run tools:gallery -- --open` 默认在 `127.0.0.1:4387` 启动本地服务。前端可加载清单、新建和切换图库、选择输入与输出路径、执行追加导入、预览图片并编辑照片字段；还可维护 locale、标签、国家及其翻译。字段修改会在 500ms 防抖后自动保存；词表自动保存不会重建正在输入的编辑器，较早的保存响应也不会覆盖较新的内容。
 

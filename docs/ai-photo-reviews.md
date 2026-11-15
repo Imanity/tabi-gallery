@@ -122,12 +122,18 @@ unspecified), rather than claiming to identify an unreported server model.
 
 ## Website behavior
 
-The homepage adds **评分优先** as its default sort, alongside random and date
-ordering. It uses a weighted random permutation, with weight
-`exp((score - 60) / 18)`; unrated photos use a neutral score of 60. High scores
-are more likely to appear early, and low/unrated scores retain exposure.
-Each photo appears once. A per-tab session seed keeps the order stable through
-filters and navigation; **换一组** generates a new arrangement.
+The homepage offers **默认**, **评分**, random and date ordering:
+
+- **默认** sorts by score with a small per-photo random adjustment of up to ±2
+  points. Nearby scores can trade places, but score differences greater than
+  four points preserve their order. Unrated photos use a neutral score of 60.
+- **评分** sorts strictly from highest to lowest score. Equal scores use a stable
+  photo-ID tie-break, and unrated photos always appear last. This mode ignores
+  the random seed and has no **换一组** control.
+
+Each photo appears once. A per-tab session seed keeps the default/random order
+stable through filters and navigation; **换一组** generates a new arrangement.
+The former **评分优先** selection is restored as **默认** for existing sessions.
 
 The masonry uses a measured grid instead of CSS columns so early-ranked photos
 appear across the first row. The detail page's **AI 评价** disclosure starts

@@ -16,17 +16,31 @@ export function createPhotoRandomValues(photos: readonly Pick<Photo, 'id'>[], se
   }))
 }
 
-/** An exponential race gives a weighted permutation without duplicate photos. */
+function getPhotoScore(photo: Photo) {
+  const score = photo.aiReview?.score
+  return typeof score === 'number' && Number.isFinite(score) && score >= 0 && score <= 100 ? score : null
+}
+
+/** Keep score differences meaningful, with at most two points of jitter per photo. */
 export function rankPhotosByScore(photos: readonly Photo[], randomValues: ReadonlyMap<string, number>) {
   const ranks = new Map(photos.map(photo => {
-    const score = photo.aiReview?.score
-    const effectiveScore = typeof score === 'number' && Number.isFinite(score)
-      ? Math.min(100, Math.max(0, score)) : 60
-    const weight = Math.exp((effectiveScore - 60) / 18)
-    const random = Math.min(1 - Number.EPSILON, Math.max(Number.EPSILON, randomValues.get(photo.id) ?? 0.5))
-    return [photo.id, -Math.log(random) / weight]
+    const score = getPhotoScore(photo) ?? 60
+    const value = randomValues.get(photo.id)
+    const random = typeof value === 'number' && Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5
+    return [photo.id, score + (random - 0.5) * 4]
   }))
   return [...photos].sort((left, right) =>
-    ranks.get(left.id)! - ranks.get(right.id)! || left.id.localeCompare(right.id),
+    ranks.get(right.id)! - ranks.get(left.id)! || left.id.localeCompare(right.id),
   )
+}
+
+/** Strict descending score order, independent of randomness; unrated photos come last. */
+export function sortPhotosByScore(photos: readonly Photo[]) {
+  return [...photos].sort((left, right) => {
+    const leftScore = getPhotoScore(left)
+    const rightScore = getPhotoScore(right)
+    if (leftScore === null && rightScore !== null) return 1
+    if (rightScore === null && leftScore !== null) return -1
+    return (rightScore ?? 0) - (leftScore ?? 0) || left.id.localeCompare(right.id)
+  })
 }
