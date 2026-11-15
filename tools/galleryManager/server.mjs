@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { createApiHandler } from './backend/api.mjs'
 import { sendText, serveStatic } from './backend/http.mjs'
 import { openBrowser } from './backend/openBrowser.mjs'
+import { createPhotoReviewService } from '../photo-review-service.mjs'
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url))
 const frontendDir = path.resolve(currentDir, '../../dist/manager')
@@ -140,7 +141,9 @@ async function main() {
   const projectRoot = await resolveProjectRoot(options.project)
   process.chdir(projectRoot)
 
-  const handleApi = createApiHandler()
+  const reviews = createPhotoReviewService({ projectRoot })
+  await reviews.start()
+  const handleApi = createApiHandler({ projectRoot, reviewService: reviews })
   const server = http.createServer((request, response) => {
     const url = new URL(request.url || '/', `http://${request.headers.host}`)
 

@@ -7,6 +7,9 @@ export default defineConfig({
     react(),
     dts({
       insertTypesEntry: true,
+      entryRoot: 'src',
+      include: ['src/**/*.ts', 'src/**/*.tsx'],
+      compilerOptions: { rootDir: 'src' },
     }),
   ],
   build: {

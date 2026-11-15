@@ -374,6 +374,21 @@ button.danger {
   white-space: pre-wrap;
 }
 
+.ai-settings { margin-top: 14px; }
+.ai-status { margin-top: 14px; }
+.ai-jobs { margin-top: 12px; max-height: 260px; overflow: auto; }
+.ai-job { padding: 8px 0; margin: 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.ai-job small, .ai-review small { color: var(--muted); }
+.ai-error { color: #9f3b34; }
+.photo-ai-review { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.photo-ai-review > button { justify-self: start; }
+.ai-review summary { cursor: pointer; font-weight: 700; }
+.ai-review p { white-space: pre-wrap; line-height: 1.7; }
+.ai-review-translation { margin-top: 12px; }
+.ai-review-translation h4 { margin: 0; font-size: 0.85rem; }
+.ai-review-translation p { margin-top: 6px; }
+.ai-task-state { overflow-wrap: anywhere; }
+
 @media (max-width: 780px) {
   .gallery-workspace,
   .grid,

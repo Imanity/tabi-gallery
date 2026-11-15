@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
 import path from 'node:path'
+import { isInsideDirectory } from './http.mjs'
 
 async function pathExists(filePath) {
   try {
@@ -24,9 +25,9 @@ export async function resolvePhotoAssetPath(configPath, src) {
 
   while (true) {
     const publicDir = path.join(current, 'public')
-    const candidate = path.join(publicDir, normalizedSrc)
+    const candidate = path.resolve(publicDir, normalizedSrc)
 
-    if (await pathExists(candidate)) {
+    if (isInsideDirectory(publicDir, candidate) && await pathExists(candidate) && (await stat(candidate)).isFile()) {
       return candidate
     }
 

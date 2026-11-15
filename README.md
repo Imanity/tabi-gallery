@@ -6,6 +6,7 @@ Reusable React gallery components for npm consumers.
 
 - [Technical overview](docs/technical.md)
 - [Project progress](docs/progress.md)
+- [AI photo reviews](docs/ai-photo-reviews.md)
 
 This package owns gallery behavior:
 

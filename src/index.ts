@@ -10,6 +10,8 @@ export { PhotoSearchInput } from './components/PhotoSearchInput'
 export { PhotoTagFilter } from './components/PhotoTagFilter'
 export { usePhotoSearch } from './hooks/usePhotoSearch'
 export { formatPhotoDateTime } from './utils/formatPhotoDateTime'
+export { createPhotoRandomValues, rankPhotosByScore } from './utils/rankPhotos'
+export { parsePhotoAiReview, getPhotoReviewComment, getPhotoReviewLocale, getPhotoReviewLabel } from '../shared/photo-review.mjs'
 export { filterPhotos, getPhotoFacets } from './utils/filterPhotos'
 export type { PhotoDetailProps } from './components/PhotoDetail'
 export type { PhotoExplorerProps } from './components/PhotoExplorer'
@@ -23,6 +25,8 @@ export type { FormattedPhotoDateTime } from './utils/formatPhotoDateTime'
 export type {
   GalleryViewMode,
   Photo,
+  PhotoAiReview,
+  PhotoReviewLocale,
   PhotoImage,
   PhotoLocation,
   PhotoCoordinates,

@@ -22,6 +22,7 @@
   "files": [
     "dist",
     "tools",
+    "shared",
     "docs",
     "README.md"
   ],
@@ -37,6 +38,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "assets:build": "node scripts/build-assets.mjs",
     "tools:images": "node tools/convert-images.mjs",
+    "tools:review": "node tools/review-photos.mjs",
     "tools:gallery": "npm run build:manager && node tools/galleryManager/server.mjs",
     "prepublishOnly": "npm run build"
   },

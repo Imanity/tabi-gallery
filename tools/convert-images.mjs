@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 
 import process from 'node:process'
-import { convertImages, defaultImageOptions } from './image-tool-core.mjs'
+import path from 'node:path'
+import { convertImages, defaultImageOptions, findPublicRoot } from './image-tool-core.mjs'
+import { createPhotoReviewService } from './photo-review-service.mjs'
 
 function printHelp() {
   console.log(`Usage:
@@ -24,6 +26,7 @@ Options:
   --no-config             Do not write a gallery config.
   --no-manifest           Do not add the gallery to index.json.
   --dry-run               Show what would be written without writing files.
+  --no-ai                 Import without automatically evaluating new photos.
   -h, --help              Show this help.
 
 Examples:
@@ -130,6 +133,9 @@ function parseArgs(args) {
       case '--dry-run':
         options.dryRun = true
         break
+      case '--no-ai':
+        options.autoReview = false
+        break
       default:
         throw new Error(`Unknown option: ${arg}`)
     }
@@ -184,6 +190,23 @@ async function main() {
 
   if (result.summary.failed > 0) {
     process.exitCode = 1
+  }
+
+  if (options.autoReview !== false && !options.dryRun && options.writeConfig && result.addedPhotoIds.length) {
+    const publicRoot = findPublicRoot(result.configPath)
+    const reviews = createPhotoReviewService({ projectRoot: publicRoot ? path.dirname(publicRoot) : process.cwd() })
+    try {
+      const queued = await reviews.enqueueImported(result)
+      if (queued.added) {
+        console.log(`AI reviews queued: ${queued.added}. Waiting for Codex…`)
+        await reviews.waitForIdle()
+        const { jobs } = await reviews.status(result.configPath)
+        const failed = jobs.filter(job => result.addedPhotoIds.includes(job.photoId) && job.status === 'failed')
+        console.log(`AI reviews finished. Failed: ${failed.length}. Photos remain imported.`)
+        for (const job of failed) console.error(`${job.photoId}: ${job.error}`)
+        if (failed.length) process.exitCode = 1
+      }
+    } finally { await reviews.stop() }
   }
 }
 

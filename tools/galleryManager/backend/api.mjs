@@ -24,6 +24,8 @@ import { resolvePhotoAssetPath } from './assets.mjs'
 import { listGalleryConfigs } from './configs.mjs'
 import { readJsonBody, sendFile, sendJson } from './http.mjs'
 import { pickDirectory, pickFile } from './pathPicker.mjs'
+import { withFileLock } from '../../file-lock.mjs'
+import { createPhotoReviewService } from '../../photo-review-service.mjs'
 
 const defaultConfigPath = 'public/data/galleries/default.json'
 const defaultManifestPath = 'public/data/galleries/index.json'
@@ -97,9 +99,50 @@ async function getManifestResponse(manifestPath) {
   }
 }
 
-export function createApiHandler() {
+export function createApiHandler({ projectRoot = process.cwd(), reviewService } = {}) {
+  const reviews = reviewService || createPhotoReviewService({ projectRoot })
   return async function handleApi(request, response, url) {
     try {
+      if ((request.headers.origin && new URL(request.headers.origin).host !== request.headers.host) ||
+          request.headers['sec-fetch-site'] === 'cross-site') {
+        sendJson(response, 403, { error: 'The local manager only accepts requests from its own origin.' })
+        return
+      }
+      if (url.pathname === '/api/ai/settings') {
+        if (request.method === 'GET') {
+          sendJson(response, 200, { settings: await reviews.getSettings() })
+          return
+        }
+        if (request.method === 'POST') {
+          sendJson(response, 200, { settings: await reviews.saveSettings(await readJsonBody(request)) })
+          return
+        }
+      }
+      if (request.method === 'GET' && url.pathname === '/api/ai/status') {
+        sendJson(response, 200, await reviews.status(url.searchParams.get('configPath')))
+        return
+      }
+      if (request.method === 'POST' && url.pathname === '/api/ai/check') {
+        sendJson(response, 200, await reviews.check())
+        return
+      }
+      if (request.method === 'POST' && url.pathname === '/api/ai/review') {
+        const body = await readJsonBody(request)
+        if (!body.configPath) throw new Error('Select a gallery first.')
+        sendJson(response, 202, await reviews.enqueueGallery(body.configPath, {
+          photoIds: Array.isArray(body.photoIds) ? body.photoIds.map(String) : undefined,
+          force: body.force === true,
+        }))
+        return
+      }
+      if (request.method === 'POST' && ['/api/ai/retry', '/api/ai/cancel'].includes(url.pathname)) {
+        const body = await readJsonBody(request)
+        if (!body.configPath) throw new Error('Select a gallery first.')
+        sendJson(response, 200, url.pathname === '/api/ai/retry'
+          ? await reviews.retryFailed(body.configPath)
+          : (await reviews.cancelQueued(body.configPath), { cancelled: true }))
+        return
+      }
       if (request.method === 'GET' && url.pathname === '/api/manifest') {
         sendJson(response, 200, await getManifestResponse(url.searchParams.get('path')))
         return
@@ -206,28 +249,37 @@ export function createApiHandler() {
       if (request.method === 'POST' && url.pathname === '/api/config') {
         const body = await readJsonBody(request)
         const configPath = path.resolve(body.configPath || defaultConfigPath)
-        const current = await readGalleryConfig(configPath, {
-          id: body.galleryId,
-          title: body.galleryTitle,
-        })
-        const taxonomyPath = path.resolve(body.taxonomyPath || defaultTaxonomyPath)
-        const taxonomy = await readGalleryTaxonomy(taxonomyPath)
-        const photos = (body.photos || []).map((photo) => ({
-          ...photo, location: normalizeImportLocation(photo.location),
-        }))
-        assertTaxonomyReferences(photos, taxonomy, current.id)
-        const gallery = createGalleryConfig({
-          id: current.id,
-          title: body.galleryTitle || current.title,
-          photos: normalizePhotoTaxonomy(photos, taxonomy),
-        })
-        await writeGalleryConfig(configPath, gallery)
+        await withFileLock(configPath, async () => {
+          const current = await readGalleryConfig(configPath, {
+            id: body.galleryId,
+            title: body.galleryTitle,
+          })
+          const taxonomyPath = path.resolve(body.taxonomyPath || defaultTaxonomyPath)
+          const taxonomy = await readGalleryTaxonomy(taxonomyPath)
+          const currentPhotos = new Map(current.photos.map(photo => [photo.id, photo]))
+          const photos = (body.photos || []).map((photo) => {
+            const existing = currentPhotos.get(photo.id)
+            return {
+              ...photo, location: normalizeImportLocation(photo.location),
+              // The worker owns review fields. A stale editor snapshot must not erase new results.
+              aiReview: existing?.image.src === photo.image?.src && existing?.sourceHash === photo.sourceHash
+                ? existing?.aiReview : undefined,
+            }
+          })
+          assertTaxonomyReferences(photos, taxonomy, current.id)
+          const gallery = createGalleryConfig({
+            id: current.id,
+            title: body.galleryTitle || current.title,
+            photos: normalizePhotoTaxonomy(photos, taxonomy),
+          })
+          await writeGalleryConfig(configPath, gallery)
 
-        const manifestPath = path.resolve(
-          body.manifestPath || path.join(path.dirname(configPath), 'index.json'),
-        )
-        await upsertGalleryManifest(manifestPath, configPath, gallery)
-        sendJson(response, 200, { configPath, manifestPath, gallery, saved: true })
+          const manifestPath = path.resolve(
+            body.manifestPath || path.join(path.dirname(configPath), 'index.json'),
+          )
+          await upsertGalleryManifest(manifestPath, configPath, gallery)
+          sendJson(response, 200, { configPath, manifestPath, gallery, saved: true })
+        })
         return
       }
 
@@ -255,6 +307,10 @@ export function createApiHandler() {
           writeConfig: body.writeConfig !== false,
           writeManifest: body.writeManifest !== false,
         })
+        try { result.reviewQueue = await reviews.enqueueImported(result) } catch (error) {
+          // Import is already committed; report review failure separately so users do not reimport it.
+          result.reviewQueue = { added: 0, error: error.message }
+        }
         sendJson(response, 200, result)
         return
       }

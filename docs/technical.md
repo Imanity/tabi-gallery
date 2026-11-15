@@ -1,6 +1,6 @@
 # 技术说明
 
-> 本文描述当前代码结构、公共 API 与工具链，更新于 2026-11-03。
+> 本文描述当前代码结构、公共 API 与工具链，更新于 2026-11-16。
 
 ## 项目定位
 
@@ -40,12 +40,12 @@ scripts/
 包入口导出：
 
 - `PhotoExplorer`：组合瀑布流与侧栏筛选的开箱即用浏览器。
-- `PhotoMasonry`：响应式瀑布流照片卡片。
+- `PhotoMasonry`：由 ResizeObserver 测量行跨度的响应式网格瀑布流，数组前部照片出现在首行。
 - `PhotoTagFilter`：受控的标签筛选组件，默认折叠时显示前 5 个标签，可通过 `collapsedTagLimit` 调整数量；标题按钮展开全部标签，并显示已选数量。
 - `PhotoMapFilter`：基于 Leaflet 的受控侧栏地图与地点筛选组件。
 - `PhotoLocationPicker`：复用展示画布的坐标选择组件，通过 `value` / `onChange` 双向同步位置，支持地图点击、标记拖动及 `mapOptions`。
 - `PhotoSearchInput`：可按需组装的文本搜索框。
-- `PhotoDetail`：单张照片的全屏预览、可跳转标签、格式化拍摄时间及单点地图。
+- `PhotoDetail`：单张照片的全屏预览、可跳转标签、格式化拍摄时间及单点地图；可选的 `aiReview` 在默认折叠的评价区展示。评价支持 `zh-CN` / `en` / `ja`，按 `locale` 或页面语言切换，三语共用同一分数。
 - `PhotoMap`：按经纬度放置标记的独立地点视图。
 - `usePhotoSearch`：可单独复用的搜索状态与结果 Hook。
 - `Photo`、`PhotoImage`、`PhotoLocation`、`PhotoMapOptions`、`PhotoSearchState`、`GalleryViewMode` 类型。
@@ -105,6 +105,8 @@ CLI 支持 AVIF、JPEG、PNG、TIFF 和 WebP 输入，处理流程为：
 标签和国家在照片配置中保存稳定 ID，显示名称集中维护于 `public/data/gallery-taxonomy.json`。词表项包含 `id`、按 locale 区分的 `labels` 和用于兼容旧配置的 `aliases`。消费方按页面语言解析标签；管理器保存配置时会把可识别的旧标签转换为 ID，并拒绝删除仍被任意图库引用的词表项。照片的 `location.country` 会自动同步为第一个 tag；切换或清空国家时会替换或移除旧的国家 tag，因此国家也能直接参与标签筛选。
 
 ## 本地可视化管理器
+
+管理器与 CLI 可在导入后通过已登录的 Codex CLI 自动评价照片，提供持久化任务队列、失败重试和 prompt 设置；共享文件锁防止后台结果与表单保存相互覆盖。`createPhotoRandomValues` / `rankPhotosByScore` 提供可复用的稳定评分加权随机排列工具。详见 [AI 评价说明](ai-photo-reviews.md)。
 
 `npm run tools:gallery -- --open` 默认在 `127.0.0.1:4387` 启动本地服务。前端可加载清单、新建和切换图库、选择输入与输出路径、执行追加导入、预览图片并编辑照片字段；还可维护 locale、标签、国家及其翻译。字段修改会在 500ms 防抖后自动保存；词表自动保存不会重建正在输入的编辑器，较早的保存响应也不会覆盖较新的内容。
 

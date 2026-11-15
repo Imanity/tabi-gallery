@@ -4,21 +4,38 @@ import { classNames } from '../utils/classNames'
 import { formatPhotoDateTime } from '../utils/formatPhotoDateTime'
 import { getPhotoMapPoints } from '../utils/photoMap'
 import { LeafletMapCanvas } from './LeafletMapCanvas'
+import { getPhotoReviewComment, getPhotoReviewLabel, getPhotoReviewLocale } from '../../shared/photo-review.mjs'
 
 export type PhotoDetailProps = {
   className?: string
   getTagHref?: (tag: string) => string
   mapOptions?: PhotoMapOptions
   photo: Photo
+  /** Override the document language when integrating a site-wide i18n provider. */
+  locale?: string
 }
 
-export function PhotoDetail({ className, getTagHref, mapOptions, photo }: PhotoDetailProps) {
+export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }: PhotoDetailProps) {
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [documentLanguage, setDocumentLanguage] = useState(() =>
+    typeof document === 'undefined' ? 'zh-CN' : document.documentElement.lang || 'zh-CN',
+  )
+  const reviewLocale = getPhotoReviewLocale(locale ?? documentLanguage)
+  const reviewComment = getPhotoReviewComment(photo.aiReview, reviewLocale)
   const formattedTakenAt = formatPhotoDateTime(photo.takenAt)
   const coordinate = photo.location
     ? `${photo.location.latitude.toFixed(4)}, ${photo.location.longitude.toFixed(4)}`
     : null
   const mapPoints = useMemo(() => getPhotoMapPoints([photo]), [photo])
+
+  useEffect(() => {
+    if (locale || typeof document === 'undefined') return
+    const update = () => setDocumentLanguage(document.documentElement.lang || 'zh-CN')
+    update()
+    const observer = new MutationObserver(update)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+    return () => observer.disconnect()
+  }, [locale])
 
   useEffect(() => {
     if (!isFullscreen) {
@@ -69,6 +86,14 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo }: PhotoD
             <p className="tg-photo-detail-description">{photo.description}</p>
           ) : null}
         </header>
+
+        {photo.aiReview && reviewComment ? (
+          <details className="tg-photo-review" key={photo.id}>
+            <summary>{getPhotoReviewLabel(reviewLocale)}</summary>
+            <p className="tg-photo-review-score"><strong>{photo.aiReview.score}</strong><span> / 100</span></p>
+            <p className="tg-photo-review-comment" lang={photo.aiReview.comments?.[reviewLocale] ? reviewLocale : ''}>{reviewComment}</p>
+          </details>
+        ) : null}
 
         {photo.tags.length > 0 ? (
           <section className="tg-photo-detail-section" aria-labelledby={`photo-${photo.id}-tags`}>

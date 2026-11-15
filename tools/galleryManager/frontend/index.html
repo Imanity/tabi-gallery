@@ -162,6 +162,31 @@
       </section>
 
       <section>
+        <h2 class="section-title">AI photo reviews</h2>
+        <div class="panel-body">
+          <p class="status">Uses your signed-in Codex CLI. Photos are sent to the online model and use your account's available allowance.</p>
+          <div class="grid ai-settings">
+            <label class="check-row full-row"><input id="aiAutoReview" type="checkbox" checked />Automatically review new imports</label>
+            <label>Codex executable<input id="aiCommand" value="codex" placeholder="codex (auto-detect), codex.exe or npm codex.cmd path" /></label>
+            <label>Model<input id="aiModel" placeholder="Codex default" /></label>
+            <label>Timeout per photo (seconds)<input id="aiTimeout" type="number" min="15" max="600" value="180" /></label>
+            <label class="full-row">Your critique prompt<textarea id="aiPrompt" rows="4" maxlength="8000"></textarea></label>
+          </div>
+          <p class="help-text">Every evaluation includes Simplified Chinese, English and Japanese translations with one shared 0–100 score. Your prompt controls the critique's focus and tone. Settings and task history stay local. Keep this manager running while reviews complete.</p>
+          <div class="actions">
+            <button id="saveAiButton" type="button">Save AI settings</button>
+            <button id="checkAiButton" type="button">Check Codex login</button>
+            <button id="reviewMissingButton" type="button">Review missing / outdated</button>
+            <button id="reviewAllButton" type="button">Re-review this gallery</button>
+            <button id="retryAiButton" type="button">Retry failed tasks</button>
+            <button id="cancelAiButton" type="button">Stop queued tasks</button>
+          </div>
+          <p class="status ai-status" id="aiStatus" role="status">Loading AI settings…</p>
+          <div id="aiJobs" class="ai-jobs"></div>
+        </div>
+      </section>
+
+      <section>
         <h2 class="section-title">Photos</h2>
         <div class="panel-body">
           <div class="photo-list" id="photoList"></div>

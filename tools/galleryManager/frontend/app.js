@@ -1,4 +1,5 @@
 import { mountLocationPicker } from './mapPicker'
+import { reviewLocales, hasCompleteReviewTranslations } from '../../../shared/photo-review.mjs'
 
 const state = {
   photos: [],
@@ -24,6 +25,8 @@ const state = {
   importLocation: null,
   locationPicker: null,
   locationTarget: null,
+  aiJobs: [],
+  aiResultsSignature: '',
 }
 
 const storageKey = 'tabi-gallery-manager:preferences-v3'
@@ -61,6 +64,13 @@ const fields = {
   locationLongitude: document.querySelector('#locationLongitude'),
   locationLabel: document.querySelector('#locationLabel'),
   locationCountry: document.querySelector('#locationCountry'),
+  aiAutoReview: document.querySelector('#aiAutoReview'),
+  aiCommand: document.querySelector('#aiCommand'),
+  aiModel: document.querySelector('#aiModel'),
+  aiTimeout: document.querySelector('#aiTimeout'),
+  aiPrompt: document.querySelector('#aiPrompt'),
+  aiStatus: document.querySelector('#aiStatus'),
+  aiJobs: document.querySelector('#aiJobs'),
 }
 
 const persistedFields = [
@@ -351,6 +361,19 @@ function renderCountrySelect(value) {
   return `<label>Country<select data-field="location.country">${renderCountryOptions(value)}</select></label>`
 }
 
+function reviewMarkup(photo) {
+  const job = state.aiJobs.findLast(item => item.photoId === photo.id)
+  const review = photo.aiReview
+  const labels = { 'zh-CN': '中文', en: 'English', ja: '日本語' }
+  const translations = reviewLocales.filter(locale => review?.comments?.[locale]).map(locale =>
+    `<div class="ai-review-translation" lang="${locale}"><h4>${labels[locale]}</h4><p>${escapeHtml(review.comments[locale])}</p></div>`,
+  ).join('')
+  return `
+    ${review ? `<details class="ai-review"><summary>AI review · ${escapeHtml(review.score)} / 100</summary>${translations || `<p>${escapeHtml(review.comment || '')}</p>`}${hasCompleteReviewTranslations(review) ? '' : '<p class="status">Translations are incomplete. Re-review this photo to generate Chinese, English and Japanese.</p>'}<small>${escapeHtml(review.model || 'Codex')} · ${escapeHtml(review.evaluatedAt || '')}</small></details>` : '<p class="status">Not reviewed yet.</p>'}
+    ${job && job.status !== 'completed' ? `<p class="status ai-task-state">${escapeHtml(job.status)}${job.error ? ` · ${escapeHtml(job.error)}` : ''}</p>` : ''}
+    <button data-review="${escapeHtml(photo.id)}" type="button" ${job && ['queued', 'running'].includes(job.status) ? 'disabled' : ''}>${review ? 'Re-review photo' : 'Review photo'}</button>`
+}
+
 function renderPhotos() {
   if (state.photos.length === 0) {
     fields.photoList.innerHTML = '<p class="status">No photos in this gallery.</p>'
@@ -391,6 +414,7 @@ function renderPhotos() {
               <button data-locate="${index}" type="button">Choose location on map</button>
               <button class="danger" data-remove="${index}">Remove</button>
             </div>
+            <div class="photo-ai-review" data-review-photo="${escapeHtml(photo.id)}">${reviewMarkup(photo)}</div>
           </div>
         </article>
       `
@@ -551,7 +575,7 @@ function scheduleTaxonomySave() {
 }
 
 function updateControls() {
-  for (const id of ['exportButton', 'loadConfigButton', 'saveConfigButton', 'addPhotoButton', 'pickImportLocationButton']) {
+  for (const id of ['exportButton', 'loadConfigButton', 'saveConfigButton', 'addPhotoButton', 'pickImportLocationButton', 'reviewMissingButton', 'reviewAllButton', 'retryAiButton', 'cancelAiButton']) {
     document.getElementById(id).disabled = state.switching || !state.loadedContext
   }
   for (const field of [fields.configDirectory, fields.newGalleryId, fields.newGalleryTitle]) {
@@ -605,6 +629,8 @@ function applyLoadedGallery(result, outputPath = '') {
   fields.galleryTitle.value = result.gallery.title
   if (outputPath) fields.outputPath.value = outputPath
   state.photos = result.gallery.photos
+  state.aiJobs = []
+  state.aiResultsSignature = ''
   state.photoRevision = 0
   state.savedPhotoRevision = 0
   state.previewVersion = Date.now()
@@ -720,6 +746,7 @@ async function loadConfig() {
 
 async function exportImages() {
   if (!state.loadedContext) throw new Error('Select or create a gallery configuration first.')
+  if (state.switching) return
   if (fields.mode.value === 'replace') {
     const confirmed = window.confirm(
       'Replace mode removes all current photo records from this gallery config. Continue?',
@@ -730,24 +757,129 @@ async function exportImages() {
     }
   }
 
-  setStatus('Importing...')
-  const result = await requestJson('/api/export', {
-    method: 'POST',
-    body: JSON.stringify(getExportOptions()),
+  state.switching = true
+  updateControls()
+  try {
+    await flushPendingChanges()
+    await saveAiSettings(true)
+    setStatus('Importing...')
+    const result = await requestJson('/api/export', {
+      method: 'POST',
+      body: JSON.stringify(getExportOptions()),
+    })
+    await loadManifest(result.configPath)
+    writePreferences()
+    setStatus(
+      `Done. Added: ${result.summary.added}, skipped: ${result.summary.skipped}, failed: ${result.summary.failed}, total: ${result.summary.total}.`,
+    )
+    appendLog(
+      result.operations
+        .map(
+          (item) =>
+            `${item.status}: ${item.sourcePath}${item.outputPath ? ` -> ${item.outputPath}` : ''}${item.reason ? ` (${item.reason})` : ''}`,
+        )
+        .join('\n'),
+    )
+    if (result.reviewQueue?.error) appendLog(`Photos imported, but AI tasks could not be queued: ${result.reviewQueue.error}`)
+  } finally {
+    state.switching = false
+    updateControls()
+  }
+  await refreshAiStatus()
+}
+
+async function loadAiSettings() {
+  const { settings } = await requestJson('/api/ai/settings')
+  fields.aiAutoReview.checked = settings.autoReview
+  fields.aiCommand.value = settings.command
+  fields.aiModel.value = settings.model
+  fields.aiTimeout.value = settings.timeoutSeconds
+  fields.aiPrompt.value = settings.prompt
+  fields.aiStatus.textContent = 'AI settings loaded. New imports follow the automatic review setting.'
+}
+
+async function saveAiSettings(quiet = false) {
+  await requestJson('/api/ai/settings', {
+    method: 'POST', body: JSON.stringify({
+      autoReview: fields.aiAutoReview.checked, command: fields.aiCommand.value,
+      model: fields.aiModel.value, timeoutSeconds: Number(fields.aiTimeout.value), prompt: fields.aiPrompt.value,
+    }),
   })
-  await loadManifest(result.configPath)
-  writePreferences()
-  setStatus(
-    `Done. Added: ${result.summary.added}, skipped: ${result.summary.skipped}, failed: ${result.summary.failed}, total: ${result.summary.total}.`,
-  )
-  appendLog(
-    result.operations
-      .map(
-        (item) =>
-          `${item.status}: ${item.sourcePath}${item.outputPath ? ` -> ${item.outputPath}` : ''}${item.reason ? ` (${item.reason})` : ''}`,
-      )
-      .join('\n'),
-  )
+  if (!quiet) fields.aiStatus.textContent = 'AI settings saved locally.'
+}
+
+async function refreshAiStatus() {
+  const context = state.loadedContext
+  if (!context || state.switching) return
+  const result = await requestJson(`/api/ai/status?configPath=${encodeURIComponent(context.configPath)}`)
+  if (state.loadedContext !== context) return
+  state.aiJobs = result.jobs
+  const counts = Object.fromEntries(['queued', 'running', 'completed', 'failed'].map(status => [status, result.jobs.filter(job => job.status === status).length]))
+  const summary = `${counts.running} running · ${counts.queued} queued · ${counts.completed} completed · ${counts.failed} failed`
+  fields.aiJobs.innerHTML = `<p class="status">${escapeHtml(summary)}</p>${result.error ? `<p class="ai-error">${escapeHtml(result.error)}</p>` : ''}` +
+    result.jobs.filter(job => ['running', 'queued', 'failed'].includes(job.status)).slice(-12).reverse().map(job =>
+      `<p class="ai-job"><strong>${escapeHtml(job.title)}</strong> · ${escapeHtml(job.status)}${job.error ? `<br /><small>${escapeHtml(job.error)}</small>` : ''}</p>`,
+    ).join('')
+  const signature = `${context.configPath}:${result.jobs.filter(job => job.status === 'completed').map(job => job.id).join(',')}`
+  if (signature !== state.aiResultsSignature) {
+    const latest = await requestJson(`/api/config?path=${encodeURIComponent(context.configPath)}`)
+    if (state.loadedContext !== context) return
+    const byId = new Map(latest.gallery.photos.map(photo => [photo.id, photo]))
+    for (const photo of state.photos) {
+      const saved = byId.get(photo.id)
+      if (saved?.image.src === photo.image.src && saved?.sourceHash === photo.sourceHash) photo.aiReview = saved?.aiReview
+    }
+    state.aiResultsSignature = signature
+  }
+  for (const element of fields.photoList.querySelectorAll('[data-review-photo]')) {
+    const photo = state.photos.find(item => item.id === element.dataset.reviewPhoto)
+    if (!photo) continue
+    const markup = reviewMarkup(photo)
+    if (element.dataset.markup !== markup) {
+      const open = element.querySelector('details')?.open
+      element.innerHTML = markup
+      if (open && element.querySelector('details')) element.querySelector('details').open = true
+      element.dataset.markup = markup
+    }
+  }
+}
+
+async function queueReviews({ photoIds, force = false } = {}) {
+  if (!state.loadedContext || state.switching) throw new Error('Select a gallery first.')
+  const context = state.loadedContext
+  await flushPendingChanges()
+  await saveAiSettings(true)
+  if (state.loadedContext !== context) throw new Error('Gallery changed; start the review from the selected gallery.')
+  const result = await requestJson('/api/ai/review', {
+    method: 'POST', body: JSON.stringify({ configPath: context.configPath, photoIds, force }),
+  })
+  fields.aiStatus.textContent = `Queued ${result.added} photo(s); skipped ${result.skipped}.`
+  await refreshAiStatus()
+}
+
+function aiAction(action) {
+  return async event => {
+    const button = event.currentTarget
+    button.disabled = true
+    try { await action() } catch (error) { fields.aiStatus.textContent = error.message }
+    finally { button.disabled = false; updateControls() }
+  }
+}
+
+document.querySelector('#saveAiButton').addEventListener('click', aiAction(() => saveAiSettings()))
+document.querySelector('#checkAiButton').addEventListener('click', aiAction(async () => {
+  await saveAiSettings(true)
+  const result = await requestJson('/api/ai/check', { method: 'POST' })
+  fields.aiStatus.textContent = `${result.version} · ${result.login}${result.executable ? ` · ${result.executable}` : ''}`
+}))
+document.querySelector('#reviewMissingButton').addEventListener('click', aiAction(() => queueReviews()))
+document.querySelector('#reviewAllButton').addEventListener('click', aiAction(() => queueReviews({ force: true })))
+for (const [id, route] of [['retryAiButton', 'retry'], ['cancelAiButton', 'cancel']]) {
+  document.querySelector(`#${id}`).addEventListener('click', aiAction(async () => {
+    if (!state.loadedContext) throw new Error('Select a gallery first.')
+    await requestJson(`/api/ai/${route}`, { method: 'POST', body: JSON.stringify({ configPath: state.loadedContext.configPath }) })
+    await refreshAiStatus()
+  }))
 }
 
 async function pickPath(button) {
@@ -1103,6 +1235,13 @@ fields.photoList.addEventListener('change', (event) => {
 })
 
 fields.photoList.addEventListener('click', (event) => {
+  const reviewButton = event.target.closest('[data-review]')
+  if (reviewButton && !reviewButton.disabled) {
+    reviewButton.disabled = true
+    queueReviews({ photoIds: [reviewButton.dataset.review], force: true })
+      .catch(error => { fields.aiStatus.textContent = error.message; reviewButton.disabled = false })
+    return
+  }
   const locationButton = event.target.closest('[data-locate]')
   if (locationButton) {
     openLocationPicker(Number(locationButton.dataset.locate))
@@ -1124,3 +1263,9 @@ renderTaxonomy()
 renderPhotos()
 renderImportLocation()
 switchGalleryContext(() => loadManifest()).catch((error) => setStatus(error.message))
+loadAiSettings().catch(error => { fields.aiStatus.textContent = error.message })
+async function pollAi() {
+  try { await refreshAiStatus() } catch (error) { fields.aiStatus.textContent = error.message }
+  setTimeout(pollAi, 2000)
+}
+pollAi()

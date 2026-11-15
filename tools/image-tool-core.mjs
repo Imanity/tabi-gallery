@@ -13,6 +13,8 @@ import {
 import path from 'node:path'
 import process from 'node:process'
 import sharp from 'sharp'
+import { withFileLock } from './file-lock.mjs'
+import { normalizeAiReview } from './photo-review-data.mjs'
 
 export const imageExtensions = new Set([
   '.avif',
@@ -316,6 +318,7 @@ export function normalizePhoto(photo) {
     tags: Array.isArray(photo?.tags) ? photo.tags.map(String) : [],
     location,
     sourceHash: photo?.sourceHash ? String(photo.sourceHash) : undefined,
+    aiReview: normalizeAiReview(photo?.aiReview),
     image: {
       src: String(photo?.image?.src ?? ''),
       srcSet: photo?.image?.srcSet ? String(photo.image.srcSet) : undefined,
@@ -353,7 +356,7 @@ export function normalizeGalleryConfig(value, fallback = {}) {
   })
 }
 
-async function writeJsonAtomic(filePath, value) {
+export async function writeJsonAtomic(filePath, value) {
   await mkdir(path.dirname(filePath), { recursive: true })
   const temporaryPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
 
@@ -735,6 +738,12 @@ function getHighestPhotoIndex(photos) {
 }
 
 export async function convertImages(userOptions) {
+  if (userOptions.dryRun) return convertImagesUnlocked(userOptions)
+  const configPath = path.resolve(userOptions.configPath || defaultImageOptions.configPath)
+  return withFileLock(configPath, () => convertImagesUnlocked(userOptions))
+}
+
+async function convertImagesUnlocked(userOptions) {
   const options = {
     ...defaultImageOptions,
     ...userOptions,
@@ -791,6 +800,7 @@ export async function convertImages(userOptions) {
   const images = await collectImages(inputDir, outputDir, options.recursive)
   const seenOutputs = new Map()
   const operations = []
+  const addedPhotoIds = []
   let nextIndex = getHighestPhotoIndex(photos) + 1
   const summary = {
     found: images.length,
@@ -895,6 +905,7 @@ export async function convertImages(userOptions) {
       }
 
       photos.push(photo)
+      addedPhotoIds.push(photo.id)
       existingHashes.add(sourceHash)
       existingSources.add(outputSrc)
       summary.added += 1
@@ -934,6 +945,7 @@ export async function convertImages(userOptions) {
     gallery,
     photos: gallery.photos,
     operations,
+    addedPhotoIds: options.dryRun ? [] : addedPhotoIds,
     summary,
   }
 }

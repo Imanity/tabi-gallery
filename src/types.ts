@@ -1,3 +1,6 @@
+import type { PhotoAiReview } from '../shared/photo-review.mjs'
+export type { PhotoAiReview, PhotoReviewLocale } from '../shared/photo-review.mjs'
+
 export type PhotoLocation = {
   label: string
   latitude: number
@@ -34,6 +37,7 @@ export type Photo = {
   location?: PhotoLocation
   /** SHA-256 of the imported source file, used by the image tool for deduplication. */
   sourceHash?: string
+  aiReview?: PhotoAiReview
   image: PhotoImage
 }
 
