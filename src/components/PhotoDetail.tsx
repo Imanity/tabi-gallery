@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 import { formatPhotoDateTime } from '../utils/formatPhotoDateTime'
@@ -17,6 +18,8 @@ export type PhotoDetailProps = {
 
 export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }: PhotoDetailProps) {
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const imageButton = useRef<HTMLButtonElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
   const [documentLanguage, setDocumentLanguage] = useState(() =>
     typeof document === 'undefined' ? 'zh-CN' : document.documentElement.lang || 'zh-CN',
   )
@@ -43,18 +46,28 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
     }
 
     const previousOverflow = document.body.style.overflow
-    const closeOnEscape = (event: KeyboardEvent) => {
+    const previousScrollbarGutter = document.documentElement.style.scrollbarGutter
+    const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         setIsFullscreen(false)
+      } else if (event.key === 'Tab') {
+        // The close button is the only focusable control in this modal.
+        event.preventDefault()
+        closeButton.current?.focus()
       }
     }
 
     document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', closeOnEscape)
+    document.documentElement.style.scrollbarGutter = 'auto'
+    closeButton.current?.focus()
+    window.addEventListener('keydown', handleKeyDown)
 
     return () => {
       document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', closeOnEscape)
+      document.documentElement.style.scrollbarGutter = previousScrollbarGutter
+      window.removeEventListener('keydown', handleKeyDown)
+      imageButton.current?.focus({ preventScroll: true })
     }
   }, [isFullscreen])
 
@@ -64,6 +77,7 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
         <button
           aria-label="全屏查看照片"
           className="tg-photo-detail-image-button"
+          ref={imageButton}
           onClick={() => setIsFullscreen(true)}
           type="button"
         >
@@ -160,7 +174,8 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
         ) : null}
       </div>
 
-      {isFullscreen ? (
+      {/* Animated ancestors can constrain position: fixed, so mount above the page layout. */}
+      {isFullscreen ? createPortal(
         <div
           aria-label={`${photo.title}全屏预览`}
           aria-modal="true"
@@ -172,6 +187,7 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
             aria-label="关闭全屏预览"
             autoFocus
             className="tg-photo-lightbox-close"
+            ref={closeButton}
             onClick={() => setIsFullscreen(false)}
             type="button"
           >
@@ -185,7 +201,8 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
             srcSet={photo.image.srcSet}
             width={photo.image.width}
           />
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </article>
   )

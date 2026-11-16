@@ -50,6 +50,8 @@ scripts/
 - `usePhotoSearch`：可单独复用的搜索状态与结果 Hook。
 - `Photo`、`PhotoImage`、`PhotoLocation`、`PhotoMapOptions`、`PhotoSearchState`、`GalleryViewMode` 类型。
 
+照片放大层通过 React Portal 挂载到 `document.body`，避免详情页入场动画或祖先 `transform` 将固定定位限制在内容区。图片在视口内等比完整显示；打开时锁定页面滚动并暂时取消滚动条占位，关闭时恢复原样式和图片按钮焦点。支持关闭按钮、点击背景、Esc，以及弹层内的键盘焦点限制。
+
 最小用法：
 
 ```tsx

@@ -666,11 +666,18 @@
   line-height: 1.5;
 }
 
+.tg-photo-lightbox,
+.tg-photo-lightbox * {
+  box-sizing: border-box;
+}
+
 .tg-photo-lightbox {
   position: fixed;
   z-index: 1000;
   inset: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: 24px;
   background: rgb(8 12 14 / 94%);
@@ -680,16 +687,16 @@
 .tg-photo-lightbox img {
   display: block;
   width: auto;
-  max-width: calc(100vw - 48px);
+  max-width: 100%;
   height: auto;
-  max-height: calc(100vh - 48px);
+  max-height: 100%;
   object-fit: contain;
   cursor: default;
   box-shadow: 0 24px 80px rgb(0 0 0 / 42%);
 }
 
 .tg-photo-lightbox-close {
-  position: fixed;
+  position: absolute;
   z-index: 1;
   top: 18px;
   right: 18px;
