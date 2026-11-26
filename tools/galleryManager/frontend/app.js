@@ -1014,7 +1014,7 @@ for (const key of persistedFields) {
 }
 
 document.querySelector('#exportButton').addEventListener('click', () => {
-  switchGalleryContext(exportImages).catch((error) => setStatus(error.message))
+  exportImages().catch((error) => setStatus(error.message))
 })
 
 document.querySelector('#loadManifestButton').addEventListener('click', () => {
