@@ -1,5 +1,6 @@
 import type { LeafletMouseEvent, Map as LeafletMap } from 'leaflet'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import type { PhotoCoordinates, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 import { createPhotoMapLayer } from '../utils/createPhotoMapLayer'
@@ -9,6 +10,7 @@ type LeafletMapCanvasProps = {
   ariaLabel: string
   className?: string
   cluster?: boolean
+  locale?: string
   mapOptions?: PhotoMapOptions
   onSelect?: (photoIds: string[]) => void
   onPositionChange?: (position: PhotoCoordinates) => void
@@ -30,6 +32,7 @@ export function LeafletMapCanvas({
   ariaLabel,
   className,
   cluster = true,
+  locale,
   mapOptions,
   onSelect,
   onPositionChange,
@@ -51,7 +54,12 @@ export function LeafletMapCanvas({
   const maxZoom = mapOptions?.maxZoom ?? 19
   const interactive = Boolean(onSelect)
   const picking = Boolean(onPositionChange)
-  const getMarkers = useMemo(() => createPhotoMapIndex(points, maxZoom), [maxZoom, points])
+  const t = getTabiMessages(useTabiLocale(locale))
+  const { nearbyPlaces, listSeparator } = t
+  const getMarkers = useMemo(
+    () => createPhotoMapIndex(points, maxZoom, { nearbyPlaces, listSeparator }),
+    [listSeparator, maxZoom, nearbyPlaces, points],
+  )
 
   useEffect(() => {
     onSelectRef.current = onSelect
@@ -181,11 +189,11 @@ export function LeafletMapCanvas({
         role="region"
       />
       {status === 'loading' ? (
-        <div className="tg-map-notice" role="status">正在加载地图…</div>
+        <div className="tg-map-notice" role="status">{t.mapLoading}</div>
       ) : null}
       {status === 'error' ? (
         <div className="tg-map-notice" role="alert">
-          地图加载失败，请检查网络连接或底图配置。
+          {t.mapError}
         </div>
       ) : null}
     </div>

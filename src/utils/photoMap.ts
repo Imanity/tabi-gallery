@@ -91,7 +91,20 @@ function inBounds(point: PhotoMapPoint, [west, south, east, north]: MapBounds) {
     : point.longitude >= left || point.longitude <= right
 }
 
-export function createPhotoMapIndex(points: PhotoMapPoint[], maxZoom: number) {
+export type PhotoMapIndexLabels = {
+  /** Marker label for photos without a country. */
+  nearbyPlaces: string
+  /** Joins place names in a cluster label. */
+  listSeparator: string
+}
+
+const defaultIndexLabels: PhotoMapIndexLabels = { nearbyPlaces: '附近地点', listSeparator: '、' }
+
+export function createPhotoMapIndex(
+  points: PhotoMapPoint[],
+  maxZoom: number,
+  labels: PhotoMapIndexLabels = defaultIndexLabels,
+) {
   const countries = new Map<string | undefined, PhotoMapPoint[]>()
   for (const point of points) {
     const group = countries.get(point.country) ?? []
@@ -112,7 +125,7 @@ export function createPhotoMapIndex(points: PhotoMapPoint[], maxZoom: number) {
     })))
     const countryMarker: PhotoMapMarker = {
       key: JSON.stringify(['country', country]),
-      label: country ?? '附近地点',
+      label: country ?? labels.nearbyPlaces,
       ...countryCenter(locations),
       country,
       photoIds: locations.flatMap((point) => point.photoIds),
@@ -146,10 +159,10 @@ export function createPhotoMapIndex(points: PhotoMapPoint[], maxZoom: number) {
         let marker = clusters.get(clusterId)
         if (!marker) {
           const members = index.getLeaves(clusterId, Infinity)
-          const labels = [...new Set(members.map((member) => member.properties.label))]
+          const names = [...new Set(members.map((member) => member.properties.label))]
           marker = {
             key: JSON.stringify(['cluster', country, clusterId]),
-            label: labels.slice(0, 3).join('、') + (labels.length > 3 ? '…' : ''),
+            label: names.slice(0, 3).join(labels.listSeparator) + (names.length > 3 ? '…' : ''),
             latitude: feature.geometry.coordinates[1],
             longitude: feature.geometry.coordinates[0],
             country,

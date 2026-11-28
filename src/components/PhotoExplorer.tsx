@@ -3,11 +3,13 @@ import { PhotoMapFilter } from './PhotoMapFilter'
 import { PhotoTagFilter } from './PhotoTagFilter'
 import { usePhotoSearch } from '../hooks/usePhotoSearch'
 import type { Photo, PhotoMapOptions } from '../types'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import { classNames } from '../utils/classNames'
 
 export type PhotoExplorerProps = {
   className?: string
   getPhotoHref?: (photo: Photo) => string
+  locale?: string
   mapOptions?: PhotoMapOptions
   photos: Photo[]
 }
@@ -15,9 +17,12 @@ export type PhotoExplorerProps = {
 export function PhotoExplorer({
   className,
   getPhotoHref,
+  locale,
   mapOptions,
   photos,
 }: PhotoExplorerProps) {
+  const resolvedLocale = useTabiLocale(locale)
+  const t = getTabiMessages(resolvedLocale)
   const {
     clearMapSelection,
     clearSearch,
@@ -30,23 +35,24 @@ export function PhotoExplorer({
   } = usePhotoSearch(photos)
 
   return (
-    <section className={classNames('tg-explorer', className)} aria-label="照片浏览器">
+    <section className={classNames('tg-explorer', className)} aria-label={t.photoBrowser}>
       <div className="tg-explorer-main">
         <div className="tg-results-heading">
           <p className="tg-count">
-            <strong>{results.length}</strong> / {photos.length} 张照片
+            <strong>{results.length}</strong> {t.photoTotal(photos.length)}
           </p>
           {results.length !== photos.length ? (
             <button className="tg-text-button" onClick={clearSearch} type="button">
-              清除全部筛选
+              {t.clearAllFilters}
             </button>
           ) : null}
         </div>
-        <PhotoMasonry getPhotoHref={getPhotoHref} photos={results} />
+        <PhotoMasonry getPhotoHref={getPhotoHref} locale={resolvedLocale} photos={results} />
       </div>
 
-      <aside className="tg-explorer-sidebar" aria-label="照片筛选">
+      <aside className="tg-explorer-sidebar" aria-label={t.photoFilters}>
         <PhotoMapFilter
+          locale={resolvedLocale}
           mapOptions={mapOptions}
           onClear={clearMapSelection}
           onSelectPhotos={selectMapPhotos}
@@ -54,6 +60,7 @@ export function PhotoExplorer({
           selectedPhotoIds={search.selectedPhotoIds}
         />
         <PhotoTagFilter
+          locale={resolvedLocale}
           onClear={clearTags}
           onToggle={toggleTag}
           selectedTags={search.selectedTags}

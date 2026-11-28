@@ -1,8 +1,10 @@
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import { classNames } from '../utils/classNames'
 
 export type PhotoSearchInputProps = {
   className?: string
   label?: string
+  locale?: string
   onQueryChange: (query: string) => void
   placeholder?: string
   query: string
@@ -10,17 +12,19 @@ export type PhotoSearchInputProps = {
 
 export function PhotoSearchInput({
   className,
-  label = '搜索照片',
+  label,
+  locale,
   onQueryChange,
-  placeholder = '标题、地点或标签',
+  placeholder,
   query,
 }: PhotoSearchInputProps) {
+  const t = getTabiMessages(useTabiLocale(locale))
   return (
     <label className={classNames('tg-search', className)}>
-      <span>{label}</span>
+      <span>{label ?? t.searchLabel}</span>
       <input
         onChange={(event) => onQueryChange(event.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t.searchPlaceholder}
         type="search"
         value={query}
       />

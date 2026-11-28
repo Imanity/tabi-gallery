@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import type { PhotoCoordinates, PhotoMapOptions } from '../types'
 import { LeafletMapCanvas } from './LeafletMapCanvas'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import { classNames } from '../utils/classNames'
 
 export type PhotoLocationPickerProps = {
   className?: string
   label?: string
+  locale?: string
   mapOptions?: PhotoMapOptions
   onChange: (position: PhotoCoordinates) => void
   value?: PhotoCoordinates
@@ -13,11 +15,14 @@ export type PhotoLocationPickerProps = {
 
 export function PhotoLocationPicker({
   className,
-  label = '照片位置',
+  label: labelProp,
+  locale,
   mapOptions,
   onChange,
   value,
 }: PhotoLocationPickerProps) {
+  const resolvedLocale = useTabiLocale(locale)
+  const label = labelProp ?? getTabiMessages(resolvedLocale).locationPickerLabel
   const latitude = value?.latitude
   const longitude = value?.longitude
   const points = useMemo(() =>
@@ -32,6 +37,7 @@ export function PhotoLocationPicker({
       ariaLabel={label}
       className={classNames('tg-location-picker-canvas', className)}
       cluster={false}
+      locale={resolvedLocale}
       mapOptions={mapOptions}
       onPositionChange={onChange}
       points={points}

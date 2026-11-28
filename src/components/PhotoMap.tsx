@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 import { getPhotoMapPoints } from '../utils/photoMap'
@@ -7,10 +8,13 @@ import { LeafletMapCanvas } from './LeafletMapCanvas'
 export type PhotoMapProps = {
   mapOptions?: PhotoMapOptions
   className?: string
+  locale?: string
   photos: Photo[]
 }
 
-export function PhotoMap({ className, mapOptions, photos }: PhotoMapProps) {
+export function PhotoMap({ className, locale, mapOptions, photos }: PhotoMapProps) {
+  const resolvedLocale = useTabiLocale(locale)
+  const t = getTabiMessages(resolvedLocale)
   const locatedPhotos = useMemo(
     () => photos.filter((photo) => photo.location),
     [photos],
@@ -18,15 +22,16 @@ export function PhotoMap({ className, mapOptions, photos }: PhotoMapProps) {
   const mapPoints = useMemo(() => getPhotoMapPoints(locatedPhotos), [locatedPhotos])
 
   if (locatedPhotos.length === 0) {
-    return <p className="tg-empty">当前结果没有可显示在地图上的位置信息。</p>
+    return <p className="tg-empty">{t.noMapResults}</p>
   }
 
   return (
     <div className={classNames('tg-map-shell', className)}>
       <LeafletMapCanvas
         mapOptions={mapOptions}
-        ariaLabel="照片地点分布"
+        ariaLabel={t.photoLocations}
         className="tg-map-canvas"
+        locale={resolvedLocale}
         points={mapPoints}
       />
 

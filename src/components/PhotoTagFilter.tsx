@@ -1,10 +1,13 @@
 import { useId, useRef, useState } from 'react'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import { classNames } from '../utils/classNames'
 
 export type PhotoTagFilterProps = {
   className?: string
   collapsedTagLimit?: number
   emptyMessage?: string
+  /** Defaults to `<html lang>`; zh-CN, en and ja are built in. */
+  locale?: string
   onClear?: () => void
   onToggle: (tag: string) => void
   selectedTags: string[]
@@ -15,13 +18,16 @@ export type PhotoTagFilterProps = {
 export function PhotoTagFilter({
   className,
   collapsedTagLimit = 5,
-  emptyMessage = '暂无标签',
+  emptyMessage,
+  locale,
   onClear,
   onToggle,
   selectedTags,
   tags,
-  title = 'Tags',
+  title,
 }: PhotoTagFilterProps) {
+  const t = getTabiMessages(useTabiLocale(locale))
+  const heading = title ?? t.tagsTitle
   const [expanded, setExpanded] = useState(false)
   const optionsId = useId()
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -39,10 +45,10 @@ export function PhotoTagFilter({
             ref={toggleRef}
             type="button"
           >
-            <span>{title}</span>
+            <span>{heading}</span>
             <span className="tg-tag-toggle-meta">
               {selectedTags.length > 0 ? (
-                <span className="tg-tag-count">{selectedTags.length} 已选</span>
+                <span className="tg-tag-count">{t.selectedCount(selectedTags.length)}</span>
               ) : null}
               <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16">
                 <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -52,14 +58,14 @@ export function PhotoTagFilter({
         </h2>
         {onClear && selectedTags.length > 0 ? (
           <button className="tg-text-button" onClick={onClear} type="button">
-            清除
+            {t.clear}
           </button>
         ) : null}
       </header>
 
       <div id={optionsId}>
         {tags.length > 0 ? (
-          <div className="tg-filter-options" aria-label={title}>
+          <div className="tg-filter-options" aria-label={heading}>
             {visibleTags.map((tag) => (
               <button
                 aria-pressed={selectedTags.includes(tag)}
@@ -76,7 +82,7 @@ export function PhotoTagFilter({
               <button
                 aria-controls={optionsId}
                 aria-expanded={false}
-                aria-label="展开全部标签"
+                aria-label={t.showAllTags}
                 className="tg-tag-more"
                 onClick={() => {
                   setExpanded(true)
@@ -93,7 +99,7 @@ export function PhotoTagFilter({
             ) : null}
           </div>
         ) : (
-          <p className="tg-empty tg-filter-empty">{emptyMessage}</p>
+          <p className="tg-empty tg-filter-empty">{emptyMessage ?? t.noTags}</p>
         )}
       </div>
     </section>

@@ -1,15 +1,20 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Photo } from '../types'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import { classNames } from '../utils/classNames'
 import { formatPhotoDateTime } from '../utils/formatPhotoDateTime'
 
 export type PhotoMasonryProps = {
   className?: string
   getPhotoHref?: (photo: Photo) => string
+  /** Defaults to `<html lang>`; also sets the date format. */
+  locale?: string
   photos: Photo[]
 }
 
-export function PhotoMasonry({ className, getPhotoHref, photos }: PhotoMasonryProps) {
+export function PhotoMasonry({ className, getPhotoHref, locale, photos }: PhotoMasonryProps) {
+  const resolvedLocale = useTabiLocale(locale)
+  const t = getTabiMessages(resolvedLocale)
   const root = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const items = root.current?.querySelectorAll<HTMLElement>('.tg-masonry-item')
@@ -33,13 +38,13 @@ export function PhotoMasonry({ className, getPhotoHref, photos }: PhotoMasonryPr
   }, [photos])
 
   if (photos.length === 0) {
-    return <p className={classNames('tg-empty', className)}>没有匹配的照片。</p>
+    return <p className={classNames('tg-empty', className)}>{t.noMatchingPhotos}</p>
   }
 
   return (
     <div className={classNames('tg-masonry', className)} ref={root}>
       {photos.map((photo) => {
-        const formattedTakenAt = formatPhotoDateTime(photo.takenAt)
+        const formattedTakenAt = formatPhotoDateTime(photo.takenAt, resolvedLocale)
         const content = (
           <>
             <div className="tg-photo-media">
@@ -51,7 +56,7 @@ export function PhotoMasonry({ className, getPhotoHref, photos }: PhotoMasonryPr
                 srcSet={photo.image.srcSet}
                 width={photo.image.width}
               />
-              {getPhotoHref ? <span className="tg-photo-open">查看照片</span> : null}
+              {getPhotoHref ? <span className="tg-photo-open">{t.viewPhoto}</span> : null}
             </div>
             <div className="tg-photo-body">
               <div>

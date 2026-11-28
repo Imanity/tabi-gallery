@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 import { getPhotoMapPoints } from '../utils/photoMap'
@@ -8,6 +9,8 @@ export type PhotoMapFilterProps = {
   mapOptions?: PhotoMapOptions
   className?: string
   emptyMessage?: string
+  /** Defaults to `<html lang>`; zh-CN, en and ja are built in. */
+  locale?: string
   onClear?: () => void
   onSelectPhotos: (photoIds: string[]) => void
   photos: Photo[]
@@ -17,23 +20,26 @@ export type PhotoMapFilterProps = {
 
 export function PhotoMapFilter({
   className,
-  emptyMessage = '暂无带位置信息的照片',
+  emptyMessage,
+  locale,
   mapOptions,
   onClear,
   onSelectPhotos,
   photos,
   selectedPhotoIds,
-  title = 'Map',
+  title,
 }: PhotoMapFilterProps) {
+  const resolvedLocale = useTabiLocale(locale)
+  const t = getTabiMessages(resolvedLocale)
   const mapPoints = useMemo(() => getPhotoMapPoints(photos), [photos])
 
   return (
     <section className={classNames('tg-filter-panel', 'tg-map-filter', className)}>
       <header className="tg-filter-heading">
-        <h2>{title}</h2>
+        <h2>{title ?? t.mapTitle}</h2>
         {onClear && selectedPhotoIds.length > 0 ? (
           <button className="tg-text-button" onClick={onClear} type="button">
-            清除
+            {t.clear}
           </button>
         ) : null}
       </header>
@@ -41,14 +47,15 @@ export function PhotoMapFilter({
       {mapPoints.length > 0 ? (
         <LeafletMapCanvas
           mapOptions={mapOptions}
-          ariaLabel="照片地点分布"
+          ariaLabel={t.photoLocations}
           className="tg-map-filter-canvas"
+          locale={resolvedLocale}
           onSelect={onSelectPhotos}
           points={mapPoints}
           selectedPhotoIds={selectedPhotoIds}
         />
       ) : (
-        <p className="tg-empty tg-filter-empty">{emptyMessage}</p>
+        <p className="tg-empty tg-filter-empty">{emptyMessage ?? t.noLocatedPhotos}</p>
       )}
     </section>
   )

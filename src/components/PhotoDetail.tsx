@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { getTabiMessages, useTabiLocale } from '../i18n'
 import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
 import { formatPhotoDateTime } from '../utils/formatPhotoDateTime'
 import { getPhotoMapPoints } from '../utils/photoMap'
 import { LeafletMapCanvas } from './LeafletMapCanvas'
-import { getPhotoReviewComment, getPhotoReviewLabel, getPhotoReviewLocale } from '../../shared/photo-review.mjs'
+import { getPhotoReviewComment, getPhotoReviewLabel } from '../../shared/photo-review.mjs'
 
 export type PhotoDetailProps = {
   className?: string
@@ -20,25 +21,14 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
   const [isFullscreen, setIsFullscreen] = useState(false)
   const imageButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
-  const [documentLanguage, setDocumentLanguage] = useState(() =>
-    typeof document === 'undefined' ? 'zh-CN' : document.documentElement.lang || 'zh-CN',
-  )
-  const reviewLocale = getPhotoReviewLocale(locale ?? documentLanguage)
+  const reviewLocale = useTabiLocale(locale)
+  const t = getTabiMessages(reviewLocale)
   const reviewComment = getPhotoReviewComment(photo.aiReview, reviewLocale)
-  const formattedTakenAt = formatPhotoDateTime(photo.takenAt)
+  const formattedTakenAt = formatPhotoDateTime(photo.takenAt, reviewLocale)
   const coordinate = photo.location
     ? `${photo.location.latitude.toFixed(4)}, ${photo.location.longitude.toFixed(4)}`
     : null
   const mapPoints = useMemo(() => getPhotoMapPoints([photo]), [photo])
-
-  useEffect(() => {
-    if (locale || typeof document === 'undefined') return
-    const update = () => setDocumentLanguage(document.documentElement.lang || 'zh-CN')
-    update()
-    const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
-    return () => observer.disconnect()
-  }, [locale])
 
   useEffect(() => {
     if (!isFullscreen) {
@@ -75,7 +65,7 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
     <article className={classNames('tg-photo-detail', className)}>
       <figure className="tg-photo-detail-figure">
         <button
-          aria-label="全屏查看照片"
+          aria-label={t.openFullscreen}
           className="tg-photo-detail-image-button"
           ref={imageButton}
           onClick={() => setIsFullscreen(true)}
@@ -111,7 +101,7 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
 
         {photo.tags.length > 0 ? (
           <section className="tg-photo-detail-section" aria-labelledby={`photo-${photo.id}-tags`}>
-            <h2 id={`photo-${photo.id}-tags`}>标签</h2>
+            <h2 id={`photo-${photo.id}-tags`}>{t.tags}</h2>
             <div className="tg-chip-row">
               {photo.tags.map((tag) => (
                 getTagHref ? (
@@ -131,7 +121,7 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
         <dl className="tg-photo-metadata">
           {formattedTakenAt ? (
             <div>
-              <dt>拍摄时间</dt>
+              <dt>{t.takenAt}</dt>
               <dd>
                 <time dateTime={formattedTakenAt.dateTime}>{formattedTakenAt.display}</time>
               </dd>
@@ -139,7 +129,7 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
           ) : null}
           {photo.location ? (
             <div>
-              <dt>地点</dt>
+              <dt>{t.location}</dt>
               <dd>
                 {photo.location.label}
                 {photo.location.region ? ` · ${photo.location.region}` : ''}
@@ -149,7 +139,7 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
           ) : null}
           {coordinate ? (
             <div>
-              <dt>坐标</dt>
+              <dt>{t.coordinates}</dt>
               <dd>{coordinate}</dd>
             </div>
           ) : null}
@@ -160,11 +150,12 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
             className="tg-photo-detail-section"
             aria-labelledby={`photo-${photo.id}-map`}
           >
-            <h2 id={`photo-${photo.id}-map`}>拍摄地点</h2>
+            <h2 id={`photo-${photo.id}-map`}>{t.shootingLocation}</h2>
             <LeafletMapCanvas
               mapOptions={mapOptions}
-              ariaLabel={`${photo.title}的拍摄地点`}
+              ariaLabel={t.photoLocation(photo.title)}
               cluster={false}
+              locale={reviewLocale}
               className="tg-photo-detail-map"
               points={mapPoints}
               selectedPhotoIds={[photo.id]}
@@ -177,14 +168,14 @@ export function PhotoDetail({ className, getTagHref, mapOptions, photo, locale }
       {/* Animated ancestors can constrain position: fixed, so mount above the page layout. */}
       {isFullscreen ? createPortal(
         <div
-          aria-label={`${photo.title}全屏预览`}
+          aria-label={t.fullscreenPreview(photo.title)}
           aria-modal="true"
           className="tg-photo-lightbox"
           onClick={() => setIsFullscreen(false)}
           role="dialog"
         >
           <button
-            aria-label="关闭全屏预览"
+            aria-label={t.closeFullscreen}
             autoFocus
             className="tg-photo-lightbox-close"
             ref={closeButton}

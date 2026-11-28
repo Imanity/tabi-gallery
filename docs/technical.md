@@ -48,7 +48,12 @@ scripts/
 - `PhotoDetail`：单张照片的全屏预览、可跳转标签、格式化拍摄时间及单点地图；可选的 `aiReview` 在默认折叠的评价区展示。评价支持 `zh-CN` / `en` / `ja`，按 `locale` 或页面语言切换，三语共用同一分数。
 - `PhotoMap`：按经纬度放置标记的独立地点视图。
 - `usePhotoSearch`：可单独复用的搜索状态与结果 Hook。
+- `useTabiLocale`、`getTabiMessages`、`resolveTabiLocale`：组件共用的语言解析与内置文案，见下文“界面语言”。
 - `Photo`、`PhotoImage`、`PhotoLocation`、`PhotoMapOptions`、`PhotoSearchState`、`GalleryViewMode` 类型。
+
+### 界面语言
+
+组件内置 `zh-CN` / `en` / `ja` 三套界面文案（`src/i18n.ts`），包括筛选标题、清除按钮、空结果、地图加载与失败提示、照片详情字段名和全屏按钮的无障碍名称，以及地图聚类标签的“附近地点”和地名分隔符。每个组件都接受可选的 `locale` 属性；不传时跟随 `<html lang>` 并响应其变化（MutationObserver）。`ja-JP`、`en-US` 等标签按语言部分匹配，其他语言回退到 `zh-CN`。瀑布流与详情中的拍摄日期按同一语言格式化。显式传入的 `title`、`emptyMessage`、`label`、`placeholder` 优先于内置文案。
 
 照片放大层通过 React Portal 挂载到 `document.body`，避免详情页入场动画或祖先 `transform` 将固定定位限制在内容区。图片在视口内等比完整显示；打开时锁定页面滚动并暂时取消滚动条占位，关闭时恢复原样式和图片按钮焦点。支持关闭按钮、点击背景、Esc，以及弹层内的键盘焦点限制。
 
