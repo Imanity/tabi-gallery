@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { getTabiMessages, useTabiLocale } from '../i18n'
 import type { Photo, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
@@ -6,6 +6,8 @@ import { getPhotoMapPoints } from '../utils/photoMap'
 import { LeafletMapCanvas } from './LeafletMapCanvas'
 
 export type PhotoMapFilterProps = {
+  /** Extra controls in the heading, such as a link to a page with `PhotoFootprint`. */
+  actions?: ReactNode
   mapOptions?: PhotoMapOptions
   className?: string
   emptyMessage?: string
@@ -19,6 +21,7 @@ export type PhotoMapFilterProps = {
 }
 
 export function PhotoMapFilter({
+  actions,
   className,
   emptyMessage,
   locale,
@@ -42,6 +45,7 @@ export function PhotoMapFilter({
             {t.clear}
           </button>
         ) : null}
+        {actions}
       </header>
 
       {mapPoints.length > 0 ? (

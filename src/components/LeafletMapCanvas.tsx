@@ -1,5 +1,6 @@
 import type { LeafletMouseEvent, Map as LeafletMap } from 'leaflet'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { useLeafletMap } from '../hooks/useLeafletMap'
 import { getTabiMessages, useTabiLocale } from '../i18n'
 import type { PhotoCoordinates, PhotoMapOptions } from '../types'
 import { classNames } from '../utils/classNames'
@@ -19,15 +20,6 @@ type LeafletMapCanvasProps = {
   zoom?: number
 }
 
-type MapInstance = {
-  leaflet: typeof import('leaflet')
-  map: LeafletMap
-}
-
-const defaultTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-const defaultAttribution =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-
 export function LeafletMapCanvas({
   ariaLabel,
   className,
@@ -40,18 +32,12 @@ export function LeafletMapCanvas({
   selectedPhotoIds = [],
   zoom = 5,
 }: LeafletMapCanvasProps) {
-  const canvasRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<LeafletMap | null>(null)
+  const { canvasRef, instance, mapRef, maxZoom, status } = useLeafletMap({ mapOptions })
   const markerLayerRef = useRef<ReturnType<typeof createPhotoMapLayer> | null>(null)
   const onSelectRef = useRef(onSelect)
   const onPositionChangeRef = useRef(onPositionChange)
   const initializedViewRef = useRef<LeafletMap | null>(null)
   const selectionRef = useRef(selectedPhotoIds)
-  const [instance, setInstance] = useState<MapInstance | null>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const tileUrl = mapOptions?.tileUrl ?? defaultTileUrl
-  const attribution = mapOptions?.attribution ?? defaultAttribution
-  const maxZoom = mapOptions?.maxZoom ?? 19
   const interactive = Boolean(onSelect)
   const picking = Boolean(onPositionChange)
   const t = getTabiMessages(useTabiLocale(locale))
@@ -66,66 +52,6 @@ export function LeafletMapCanvas({
     onPositionChangeRef.current = onPositionChange
     selectionRef.current = selectedPhotoIds
   }, [onSelect, onPositionChange, selectedPhotoIds])
-
-  useEffect(() => {
-    if (!canvasRef.current) return
-
-    let disposed = false
-    let map: LeafletMap | undefined
-    let resizeObserver: ResizeObserver | undefined
-    setInstance(null)
-    setStatus('loading')
-
-    // Load Leaflet only in the browser, after React has mounted the canvas.
-    import('leaflet')
-      .then((leaflet) => {
-        if (disposed || !canvasRef.current) return
-
-        const canvas = canvasRef.current
-        const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-        map = leaflet.map(canvas, {
-          maxZoom,
-          scrollWheelZoom: true,
-          worldCopyJump: true,
-          zoomAnimation: !reduceMotion,
-          markerZoomAnimation: !reduceMotion,
-          fadeAnimation: !reduceMotion,
-        })
-        mapRef.current = map
-        map.attributionControl?.setPrefix('<a href="https://leafletjs.com">Leaflet</a>')
-
-        let tileError = false
-        leaflet
-          .tileLayer(tileUrl, { attribution, maxZoom })
-          .on('loading', () => {
-            tileError = false
-            setStatus('loading')
-          })
-          .on('tileerror', () => {
-            tileError = true
-            setStatus('error')
-          })
-          .on('load', () => setStatus(tileError ? 'error' : 'ready'))
-          .addTo(map)
-
-        const currentMap = map
-        resizeObserver = new ResizeObserver(() => {
-          currentMap.invalidateSize({ pan: false })
-        })
-        resizeObserver.observe(canvas)
-        setInstance({ leaflet, map })
-      })
-      .catch(() => {
-        if (!disposed) setStatus('error')
-      })
-
-    return () => {
-      disposed = true
-      resizeObserver?.disconnect()
-      if (mapRef.current === map) mapRef.current = null
-      map?.remove()
-    }
-  }, [attribution, maxZoom, tileUrl])
 
   useEffect(() => {
     if (!instance || instance.map !== mapRef.current) return

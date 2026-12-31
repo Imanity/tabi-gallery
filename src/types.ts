@@ -20,6 +20,8 @@ export type PhotoMapOptions = {
 
 export type PhotoCoordinates = Pick<PhotoLocation, 'latitude' | 'longitude'>
 
+export type PhotoMapView = PhotoCoordinates & { zoom: number }
+
 export type PhotoImage = {
   src: string
   srcSet?: string

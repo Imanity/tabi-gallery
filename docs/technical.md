@@ -43,6 +43,7 @@ scripts/
 - `PhotoMasonry`：由 ResizeObserver 测量行跨度的响应式网格瀑布流，数组前部照片出现在首行。
 - `PhotoTagFilter`：受控的标签筛选组件，默认折叠时显示前 5 个标签，可通过 `collapsedTagLimit` 调整数量；标题按钮展开全部标签，并显示已选数量。
 - `PhotoMapFilter`：基于 Leaflet 的受控侧栏地图与地点筛选组件。
+- `PhotoFootprint`：按时间范围显示拍摄地点热力图的足迹地图，见下文“足迹热力图”。
 - `PhotoLocationPicker`：复用展示画布的坐标选择组件，通过 `value` / `onChange` 双向同步位置，支持地图点击、标记拖动及 `mapOptions`。
 - `PhotoSearchInput`：可按需组装的文本搜索框。
 - `PhotoDetail`：单张照片的全屏预览、可跳转标签、格式化拍摄时间及单点地图；可选的 `aiReview` 在默认折叠的评价区展示。评价支持 `zh-CN` / `en` / `ja`，按 `locale` 或页面语言切换，三语共用同一分数。
@@ -50,6 +51,18 @@ scripts/
 - `usePhotoSearch`：可单独复用的搜索状态与结果 Hook。
 - `useTabiLocale`、`getTabiMessages`、`resolveTabiLocale`：组件共用的语言解析与内置文案，见下文“界面语言”。
 - `Photo`、`PhotoImage`、`PhotoLocation`、`PhotoMapOptions`、`PhotoSearchState`、`GalleryViewMode` 类型。
+
+### 足迹热力图
+
+`PhotoFootprint` 把一段时间内的拍摄地点画成连续的密度热力，地图上不出现数字或散点。
+
+- `utils/photoHeat.ts`：纯计算。每个地点叠加两层高斯核，窄核表示拍摄密度，宽核是淡光晕；不透明度表示“去过”并很快饱和，颜色按对数表示照片多少，因此单张照片也清晰可见。核半径随缩放级别变化，截断距离随峰值增大，避免密集处出现硬边。
+- `utils/createPhotoHeatLayer.ts`：独立 Leaflet pane 中的 Canvas 图层，以三分之一分辨率绘制再由浏览器平滑放大；平移和缩放动画期间只变换画布，`moveend` 后重绘。切换时间范围时权重平滑过渡，系统设置减少动态效果时直接更新。
+- `utils/footprintRange.ts`：时间范围的解析、URL 文本和本地时区窗口。预设按日历月回推，自定义日期含首尾两天；没有拍摄时间的照片只在“全部”中出现。
+- 悬浮命中以热力而非标记为准：取光标附近最近的地点，再归入 `createPhotoMapIndex` 的聚类。卡片按评分排列缩略图，超过 6 张时可展开；单击单张照片的热区进入详情，多张则放大。视野内的地点另有仅聚焦时可见的按钮供键盘使用。
+- 色阶取自 `--tg-heat-1` 至 `--tg-heat-4`，监听 `<html>` 的主题属性与系统配色变化后重新读取。
+
+`hooks/useLeafletMap.ts` 负责地图创建、底图、尺寸监听和加载状态，由 `LeafletMapCanvas` 与 `PhotoFootprint` 共用。
 
 ### 界面语言
 

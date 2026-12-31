@@ -131,6 +131,19 @@ function toLocalDateTime(parts: DateParts) {
   return `${date}T${pad(parts.hour)}:${pad(parts.minute)}${seconds}`
 }
 
+/** Milliseconds in local time, or null when the capture time is missing or unreadable. */
+export function getPhotoTimestamp(value: string | number | undefined): number | null {
+  const source = String(value ?? '').trim()
+  if (!source) return null
+  if (/^\d{10}$|^\d{13}$/.test(source)) {
+    return source.length === 10 ? Number(source) * 1000 : Number(source)
+  }
+
+  const parts = parseParts(source)
+  const date = (parts && buildLocalDate(parts)) ?? new Date(source)
+  return Number.isNaN(date.getTime()) ? null : date.getTime()
+}
+
 export function formatPhotoDateTime(
   value: string | number | undefined,
   locale = getDefaultLocale(),

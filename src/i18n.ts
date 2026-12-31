@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getPhotoReviewLocale } from '../shared/photo-review.mjs'
+import type { PhotoFootprintPreset } from './utils/footprintRange'
 
 export type TabiLocale = 'zh-CN' | 'en' | 'ja'
 
@@ -35,6 +36,18 @@ export type TabiMessages = {
   coordinates: string
   shootingLocation: string
   photoLocation: (title: string) => string
+  footprintTitle: string
+  footprintRange: string
+  footprintPresets: Record<PhotoFootprintPreset, string>
+  footprintCustom: string
+  footprintFrom: string
+  footprintTo: string
+  footprintSummary: (photoCount: number, placeCount: number) => string
+  footprintEmpty: string
+  footprintFewer: string
+  footprintMore: string
+  footprintSpot: (label: string, photoCount: number) => string
+  footprintShowAll: (hiddenCount: number) => string
 }
 
 const messages: Record<TabiLocale, TabiMessages> = {
@@ -70,6 +83,18 @@ const messages: Record<TabiLocale, TabiMessages> = {
     coordinates: '坐标',
     shootingLocation: '拍摄地点',
     photoLocation: (title) => `${title}的拍摄地点`,
+    footprintTitle: '足迹',
+    footprintRange: '拍摄时间范围',
+    footprintPresets: { '1m': '近一个月', '3m': '近三个月', '6m': '近半年', '1y': '近一年', all: '全部' },
+    footprintCustom: '自定义',
+    footprintFrom: '开始日期',
+    footprintTo: '结束日期',
+    footprintSummary: (photoCount, placeCount) => `${placeCount} 个地点，${photoCount} 张照片`,
+    footprintEmpty: '这段时间没有带位置信息的照片，换个时间范围试试。',
+    footprintFewer: '少',
+    footprintMore: '多',
+    footprintSpot: (label, photoCount) => `${label}，${photoCount} 张照片`,
+    footprintShowAll: (hiddenCount) => `显示其余 ${hiddenCount} 张照片`,
   },
   ja: {
     mapTitle: '地図',
@@ -103,6 +128,18 @@ const messages: Record<TabiLocale, TabiMessages> = {
     coordinates: '座標',
     shootingLocation: '撮影地',
     photoLocation: (title) => `${title}の撮影地`,
+    footprintTitle: '足あと',
+    footprintRange: '撮影時期',
+    footprintPresets: { '1m': '1か月', '3m': '3か月', '6m': '半年', '1y': '1年', all: 'すべて' },
+    footprintCustom: '期間指定',
+    footprintFrom: '開始日',
+    footprintTo: '終了日',
+    footprintSummary: (photoCount, placeCount) => `${placeCount} か所・${photoCount} 枚`,
+    footprintEmpty: 'この期間に位置情報のある写真はありません。別の期間を選んでください。',
+    footprintFewer: '少',
+    footprintMore: '多',
+    footprintSpot: (label, photoCount) => `${label}、写真 ${photoCount} 枚`,
+    footprintShowAll: (hiddenCount) => `残り ${hiddenCount} 枚を表示`,
   },
   en: {
     mapTitle: 'Map',
@@ -136,6 +173,20 @@ const messages: Record<TabiLocale, TabiMessages> = {
     coordinates: 'Coordinates',
     shootingLocation: 'Where it was taken',
     photoLocation: (title) => `Where ${title} was taken`,
+    footprintTitle: 'Footprint',
+    footprintRange: 'Date range',
+    footprintPresets: { '1m': '1 month', '3m': '3 months', '6m': '6 months', '1y': '1 year', all: 'All' },
+    footprintCustom: 'Custom',
+    footprintFrom: 'Start date',
+    footprintTo: 'End date',
+    footprintSummary: (photoCount, placeCount) =>
+      `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'} from ${placeCount} ${placeCount === 1 ? 'place' : 'places'}`,
+    footprintEmpty: 'No photos with a location in this period. Try another date range.',
+    footprintFewer: 'Fewer',
+    footprintMore: 'More',
+    footprintSpot: (label, photoCount) =>
+      `${label}, ${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}`,
+    footprintShowAll: (hiddenCount) => `Show ${hiddenCount} more ${hiddenCount === 1 ? 'photo' : 'photos'}`,
   },
 }
 

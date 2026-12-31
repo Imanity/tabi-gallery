@@ -127,6 +127,35 @@ Attribution uses smaller, subdued text and a text-only Leaflet link without a fl
 Hovering or focusing the attribution restores full opacity; provider credits and
 links remain visible.
 
+### Footprint heat map
+
+`PhotoFootprint` shows where photos were taken over a period of time as a
+continuous heat surface, without markers or numbers on the map:
+
+```tsx
+<PhotoFootprint
+  photos={photos}
+  defaultRange="1y"
+  getPhotoHref={(photo) => `/photos/${photo.id}`}
+/>
+```
+
+Opacity shows that photos were taken somewhere, and color shows how many (on a
+logarithmic scale), so a single photo stays visible next to a busy city. The range
+can be the past 1, 3 or 6 months, the past year, everything, or custom dates;
+undated photos only appear in "all". Hovering the heat opens a card with
+thumbnails that link to `getPhotoHref`, highest rated first. Clicking the heat opens
+a single photo or zooms into a place with several. On touch screens the first tap
+opens the card. Places in view are also reachable with Tab and Enter.
+
+`onRangeChange` / `onViewChange` report the current state, and `defaultRange` /
+`defaultView` restore it; `parsePhotoFootprintRange` and
+`stringifyPhotoFootprintRange` convert ranges to and from URL text. Set the height
+through `className`, the four ramp colors with `--tg-heat-1` (few) to `--tg-heat-4`
+(many), and the base map treatment with `--tg-footprint-tile-filter`. Colors are
+read again when the page theme changes. `PhotoMapFilter` accepts `actions` for a
+link to the footprint page in its heading.
+
 When migrating existing consumers, remove the former `apiKey`, `mapApiKey`, and
 `googleMapsApiKey` props. The `Photo` data format is unchanged; selection updates
 do not recreate the map. Mouse-wheel zoom, zoom buttons, double-click, keyboard
